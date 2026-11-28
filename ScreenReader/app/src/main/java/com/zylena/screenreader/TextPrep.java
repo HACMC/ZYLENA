@@ -726,6 +726,8 @@ final class TextPrep {
      * Unlike Translate.VERSE_ON it may be cut into sentences like any text; each piece is marked again.
      */
     static final char BIBLE_ON = '\u0011', BIBLE_OFF = '\u0012';
+    /** The same marks as Translate.VERSE_ON and VERSE_OFF (kept here too, so the text tests need no translation library). */
+    static final char VERSE_ON = '\u000E', VERSE_OFF = '\u000F';
 
     /** The text without the marks of Bible text, as it is said or translated. */
     static String unmark(String t) {
@@ -733,7 +735,7 @@ final class TextPrep {
         StringBuilder sb = new StringBuilder(t.length());
         for (int i = 0; i < t.length(); i++) {
             char c = t.charAt(i);
-            if (c != Translate.VERSE_ON && c != Translate.VERSE_OFF && c != BIBLE_ON && c != BIBLE_OFF) sb.append(c);
+            if (c != VERSE_ON && c != VERSE_OFF && c != BIBLE_ON && c != BIBLE_OFF) sb.append(c);
         }
         return sb.toString();
     }

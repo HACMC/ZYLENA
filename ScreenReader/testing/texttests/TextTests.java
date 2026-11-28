@@ -576,7 +576,7 @@ public class TextTests {
             Bible.page(page);
             List<TextPrep.Seg> segs = TextPrep.prepare(page, true, false, true);
             List<String[]> all = new ArrayList<>();
-            for (TextPrep.Seg g : segs) all.addAll(Speaker.voiceParts(g));
+            for (TextPrep.Seg g : segs) all.addAll(VoiceParts.of(g));
             StringBuilder seen = new StringBuilder();
             boolean verseByMan = false, verseByTeller = false, godSpeaks = false, questionByTeller = false;
             for (String[] pt : all) {
@@ -595,7 +595,7 @@ public class TextTests {
             List<String[]> named = new ArrayList<>();
             for (String[] pt : all) named.add(new String[]{pt[0], pt[1], "", pt[2]});
             List<String> said = new ArrayList<>();
-            Speaker.nameSpeakers(named, new String[]{null}, "", said);
+            VoiceParts.nameSpeakers(named, new String[]{null}, "", said);
             int god = -1;
             for (int k = 0; k < named.size(); k++) if (named.get(k)[0].contains("sinisinta")) god = k;
             check("announce: \"Ang Diyos\" is said before God's words, in the storyteller's voice", god > 0 && named.get(god - 1)[0].startsWith("Ang Diyos")
