@@ -607,6 +607,34 @@ public class TextTests {
             TextPrep.bibleVoice = bv;
             TextPrep.castOn = co;
         }
+        // An EGW book: a paragraph that only ends with a quoted verse (its reference on the next line) keeps the storyteller;
+        // only the quoted words are read in the Bible voice. A paragraph that is the quote is all Bible voice.
+        {
+            boolean bv = TextPrep.bibleVoice;
+            TextPrep.bibleVoice = true;
+            TextPrep.scope("com.whiteestate.egwwritings");
+            List<String> egw = Arrays.asList("Chapter 1 \u2014 Destruction of Jerusalem",
+                    "From the crest of Olivet, Jesus looked upon Jerusalem. Fair and peaceful was the scene spread out before Him. It was \u201Cbeautiful for situation, the joy of the whole earth.\u201D",
+                    "Psalm 48:2",
+                    "\u201CIf thou hadst known, even thou, at least in this thy day, the things which belong unto thy peace!\u201D",
+                    "Luke 19:42",
+                    "The history of more than a thousand years of God's special favor and guardian care was open to the eye of Jesus.");
+            List<String[]> ps = new ArrayList<>();
+            for (TextPrep.Seg g : TextPrep.prepare(egw, true, false, false)) ps.addAll(VoiceParts.of(g));
+            StringBuilder seen = new StringBuilder();
+            String crest = null, beautiful = null, known = null, history = null;
+            for (String[] pt : ps) {
+                seen.append("[").append(pt[2]).append("] ").append(pt[0].length() > 30 ? pt[0].substring(0, 30) : pt[0]).append(" | ");
+                if (pt[0].contains("From the crest")) crest = pt[2];
+                if (pt[0].contains("beautiful for situation")) beautiful = pt[2];
+                if (pt[0].contains("If thou hadst known")) known = pt[2];
+                if (pt[0].contains("The history of")) history = pt[2];
+            }
+            check("EGW: the book's own words are the storyteller's", "".equals(crest) && "".equals(history), seen.toString());
+            check("EGW: a quote at the end of a paragraph is the Bible voice's", "m".equals(beautiful), seen.toString());
+            check("EGW: a paragraph that is a quoted verse is the Bible voice's", "m".equals(known), seen.toString());
+            TextPrep.bibleVoice = bv;
+        }
         check("hapon (afternoon) is not a foreigner", Persona.ofAccent("Dumating si Mia kaninang hapon.").isEmpty(), Persona.ofAccent("Dumating si Mia kaninang hapon."));
         check("isang Hapones is a foreigner", "us".equals(Persona.ofAccent("Si Kenji ay isang Hapones.")), Persona.ofAccent("Si Kenji ay isang Hapones."));
 

@@ -1186,7 +1186,9 @@ final class Speaker {
             final String fcode = asHeard ? "" : Cast.feel(parts.get(k)[3]);
             String effCode = fcode;
             float effK = strength;
-            if (fcode.isEmpty() && !s.narrFeel.isEmpty() && !Cast.isCode(Cast.voice(parts.get(k)[3]))) {
+            // (Not the Bible voice: Bible text is read plainly, and so straight away, with nothing to record first.)
+            final boolean bibleText = "m".equals(Cast.voice(parts.get(k)[3]));
+            if (fcode.isEmpty() && !s.narrFeel.isEmpty() && !bibleText && !Cast.isCode(Cast.voice(parts.get(k)[3]))) {
                 effCode = s.narrFeel; // the storyteller's own words carry a feeling too, less strongly
                 effK = strength * 0.7f;
             }
@@ -1220,7 +1222,7 @@ final class Speaker {
             float[] kind = asHeard ? new float[]{1f, 1f, 1f} : Mood.forKind(s.mood),
                     feel = feelFx != null || asHeard ? new float[]{1f, 1f, 1f} : Mood.forFeeling(Cast.feel(parts.get(k)[3]));
             // The storyteller's own words ("my heart pounded", "tears streamed down") carry a feeling too, at half strength.
-            if (feelFx == null && Cast.feel(parts.get(k)[3]).isEmpty() && !s.narrFeel.isEmpty() && !Cast.isCode(Cast.voice(parts.get(k)[3]))) {
+            if (feelFx == null && Cast.feel(parts.get(k)[3]).isEmpty() && !s.narrFeel.isEmpty() && !bibleText && !Cast.isCode(Cast.voice(parts.get(k)[3]))) {
                 float[] nf = Mood.forFeeling(s.narrFeel);
                 feel = new float[]{1f + (nf[0] - 1f) * 0.5f, 1f + (nf[1] - 1f) * 0.5f, 1f + (nf[2] - 1f) * 0.5f};
             }
@@ -1882,11 +1884,6 @@ final class Speaker {
     private final java.util.Set<String> castLoggedFor = new java.util.HashSet<>(), noManLogged = new java.util.HashSet<>();
 
 
-    /**
-     * The run as {text, language, whose voice} pieces. Bible text inside the paragraph is a piece of its own
-     * for the Bible voice, and in a story so is what each character says, for that character's voice; the
-     * usual voice reads the rest.
-     */
     private static final long PARAGRAPH_PAUSE_MS = 200, HEADING_PAUSE_MS = 450;
 
     /** Emulator test: there is no voice there, so each piece takes about as long as reading it would. */

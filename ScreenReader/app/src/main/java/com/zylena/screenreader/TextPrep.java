@@ -18,7 +18,7 @@ final class TextPrep {
     static final String FIL = "fil";
 
     static final class Seg {
-        final String text;
+        String text; // (only bibleQuote marks Bible words in it, while the page is being prepared)
         final String lang;
         /** Index of the screen line this came from (first and last line when several are joined). */
         final int line, lastLine;
@@ -729,6 +729,42 @@ final class TextPrep {
     /** The same marks as Translate.VERSE_ON and VERSE_OFF (kept here too, so the text tests need no translation library). */
     static final char VERSE_ON = '\u000E', VERSE_OFF = '\u000F';
 
+    /**
+     * The paragraph on this line ends with a quoted verse (its reference is on the next line). A paragraph that is the quote is
+     * read in the Bible voice; one that only ends with it ("…he said, “Beautiful for situation…”" in an EGW book) keeps the
+     * storyteller, and only the quoted words are marked for the Bible voice.
+     */
+    static void bibleQuote(List<Seg> out, int line) {
+        List<Seg> mine = new ArrayList<>();
+        for (Seg g : out) if (g.line == line) mine.add(g);
+        if (mine.isEmpty()) return;
+        String first = mine.get(0).text.replaceAll("^[\\s\u000E\u0011]+", "");
+        if (!first.isEmpty() && "\u201C\"\u00AB'\u2018".indexOf(first.charAt(0)) >= 0) {
+            for (Seg g : mine) g.who = "m";
+            return;
+        }
+        // The last opening quotation mark: from there to the end of the paragraph is the verse.
+        int at = -1, from = -1;
+        for (int k = mine.size() - 1; k >= 0 && at < 0; k--) {
+            String t = mine.get(k).text;
+            int q = Math.max(t.lastIndexOf('\u201C'), t.lastIndexOf('"'));
+            // A straight quote may be the closing one: the opening one is the one before it.
+            if (q >= 0 && t.charAt(q) == '"' && t.substring(q + 1).trim().replaceAll("[.,;:!?)\\]\u2014-]", "").isEmpty()) q = t.lastIndexOf('"', q - 1);
+            if (q >= 0) {
+                at = k;
+                from = q;
+            }
+        }
+        if (at < 0) return;
+        for (int k = at; k < mine.size(); k++) {
+            Seg g = mine.get(k);
+            String t = g.text;
+            int start = k == at ? from : 0;
+            if (t.indexOf(BIBLE_ON) >= 0 || t.indexOf(VERSE_ON) >= 0) continue; // (marked already)
+            g.text = t.substring(0, start) + BIBLE_ON + t.substring(start) + BIBLE_OFF;
+        }
+    }
+
     /** The text without the marks of Bible text, as it is said or translated. */
     static String unmark(String t) {
         if (t == null) return null;
@@ -1429,7 +1465,7 @@ final class TextPrep {
                 // (A heading above a list of references, "Basahin para sa Aralin…", is no verse.)
                 boolean isQuote = false;
                 for (Seg g : out) if (g.line == quoted.line) isQuote |= g.text.indexOf('\u201C') >= 0 || g.text.indexOf('"') >= 0;
-                if (bibleVoice && isQuote) for (Seg g : out) if (g.line == quoted.line) g.who = "m";
+                if (bibleVoice && isQuote) bibleQuote(out, quoted.line);
             }
             if (UI_NOISE.contains(lines.get(li).trim().toLowerCase(Locale.ROOT))) continue;
             if (skipNotes && !verse && lines.get(li).length() <= 200 && AUTHOR_NOTE.matcher(lines.get(li)).find()) continue;
