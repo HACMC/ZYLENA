@@ -1534,11 +1534,31 @@ public class ReaderService extends AccessibilityService {
         return list.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_TO_POSITION.getId(), b);
     }
 
+    /** The first words in the scrolling area, when they are above the screen: shown, so the page is at its top at once. */
+    private static boolean showFirst(AccessibilityNodeInfo list) {
+        AccessibilityNodeInfo first = firstText(list, 0);
+        if (first == null || first.isVisibleToUser()) return false; // (on screen already, or a list that only holds what is shown)
+        return first.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.getId());
+    }
+
+    private static AccessibilityNodeInfo firstText(AccessibilityNodeInfo n, int depth) {
+        if (n == null || depth > 25) return null;
+        CharSequence t = n.getText();
+        if (depth > 0 && t != null && t.toString().trim().length() > 0) return n;
+        for (int i = 0; i < n.getChildCount(); i++) {
+            AccessibilityNodeInfo f = firstText(n.getChild(i), depth + 1);
+            if (f != null) return f;
+        }
+        return null;
+    }
+
     private void toTop(int gen, int n, int refused, Runnable then) {
         if (gen != scanGen) return;
         // 0: can't scroll up (or no page), 1: scrolled up, 2: the app refused this one
         ask(() -> {
-            if (android.os.Build.VERSION.SDK_INT >= 33) clearCache();
+            // (Fresh from the app only every few steps: on a long page, asking for all of it again at every scroll-up made each
+            // one take more than a second.)
+            if (android.os.Build.VERSION.SDK_INT >= 33 && n % 6 == 0) clearCache();
             AccessibilityNodeInfo root = getRootInActiveWindow();
             // The area that holds the text on screen; the biggest scrolling area may be another one (EGW).
             AccessibilityNodeInfo list = root == null ? null : scrollerOfText(root, true);
@@ -1548,6 +1568,9 @@ public class ReaderService extends AccessibilityService {
             if (list == null || !canScroll(list, false) || n >= 80) return 0;
             // The app's own leap to its first row first: the top at once instead of scroll-up by scroll-up.
             if (n == 0 && jumpToTop(list)) return 3;
+            // A page that holds all its text at once (EGW Writings' book view): its first paragraph is asked to show itself,
+            // which brings the page to its top in one go.
+            if (n == 0 && showFirst(list)) return 3;
             // Every few scroll-ups: the same paragraph in the same place means the page stopped moving (EGW
             // Writings kept saying "scroll up" at the top, and 80 scroll-ups held up reading for seconds).
             if (n % 6 == 0 && root != null) {
