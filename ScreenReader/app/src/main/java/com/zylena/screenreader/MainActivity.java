@@ -80,7 +80,7 @@ public class MainActivity extends Activity {
         root.addView(bottomBar());
         setContentView(root);
 
-        LinearLayout[] cols = {homePage(), readingPage(), voicePage(), controlsPage()};
+        LinearLayout[] cols = arrange(new LinearLayout[]{homePage(), readingPage(), voicePage(), controlsPage()});
         for (int i = 0; i < cols.length; i++) {
             content.addView(page(cols[i]));
             tidy(i, cols[i]);
@@ -218,8 +218,8 @@ public class MainActivity extends Activity {
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setBackgroundColor(Theme.SURFACE);
         bar.setPadding(0, Theme.dp(this, 8), 0, Theme.dp(this, 10));
-        String[] names = {"Home", "Reading", "Voice", "Controls"};
-        int[] icons = {R.drawable.ic_home, R.drawable.ic_book, R.drawable.ic_eq, R.drawable.ic_tune};
+        String[] names = TAB_NAMES;
+        int[] icons = {R.drawable.ic_home, R.drawable.ic_scroll, R.drawable.ic_eq, R.drawable.ic_book, R.drawable.ic_tune};
         for (int i = 0; i < names.length; i++) {
             final int which = i;
             LinearLayout t = new LinearLayout(this);
@@ -229,9 +229,10 @@ public class MainActivity extends Activity {
             ic.setImageResource(icons[i]);
             int ph = Theme.dp(this, 20), pv = Theme.dp(this, 4);
             ic.setPadding(ph, pv, ph, pv);
-            t.addView(ic, new LinearLayout.LayoutParams(Theme.dp(this, 64), Theme.dp(this, 32)));
-            TextView label = Theme.body(this, names[i], Theme.MUTED, 12);
+            t.addView(ic, new LinearLayout.LayoutParams(Theme.dp(this, 56), Theme.dp(this, 32)));
+            TextView label = Theme.body(this, names[i], Theme.MUTED, 11.5f);
             label.setGravity(Gravity.CENTER);
+            label.setMaxLines(2); // ("Stories & Bible" takes two lines on a narrow phone)
             label.setPadding(0, Theme.dp(this, 4), 0, 0);
             t.addView(label);
             t.setContentDescription(names[i] + " tab");
@@ -379,7 +380,7 @@ public class MainActivity extends Activity {
         String[][] steps = {
                 {"1", "Turn on ZYLENA in Accessibility", "Tap \"Turn on in Accessibility\" above for the steps, one by one."},
                 {"2", "Open any app and tap the gold button", "Tap again to stop. Drag it anywhere; drop it on the \u2715 to hide it. Opening ZYLENA always brings it back. Words inside pictures are read too, in their place."},
-                {"3", "Hold the button for shortcuts", "A fan of shortcuts opens (choose them in Controls). All controls in it: pick a line to start from, Back, Pause, Skip, Translate (English read in Tagalog, Tagalog in English; online with internet, which is better, offline without), Button size (tap to change), Scan again, Picture text, Save audio and Settings. To put the button away, drag it onto the \u2715 at the bottom; opening ZYLENA brings it back."}};
+                {"3", "Hold the button for shortcuts", "A menu of shortcuts opens (choose them in More). Read from here: touch a paragraph to start there. All controls: pick a line to start from, Back, Pause, Skip, Translate (English read in Tagalog, Tagalog in English; online with internet, which is better, offline without), Button size (tap to change), Scan again, Picture text, Save audio and Settings. To put the button away, drag it onto the \u2715 at the bottom; opening ZYLENA brings it back."}};
         for (String[] st : steps) Ui.add(how, stepRow(st[0], st[1], st[2]));
         col.addView(how);
         return col;
@@ -470,6 +471,98 @@ public class MainActivity extends Activity {
         r.view.removeViewAt(0);
         r.view.addView(num, 0, old.getLayoutParams());
         return r.view;
+    }
+
+    // ------------------------------------------------------------ the five tabs
+
+    /**
+     * The settings are made on the four pages they were first written for, then put on five tabs by topic, so each is short
+     * and a setting is where one would look for it: Reading (what is read and how the page moves), Voices (the voices, speed,
+     * pauses), Stories & Bible (characters, sounds, the Bible's voices and references) and More (the button, controls,
+     * internet and translation, the app). Crowded sections are split.
+     */
+    private LinearLayout[] arrange(LinearLayout[] old) {
+        java.util.Map<String, View[]> sec = new java.util.LinkedHashMap<>();
+        List<View> voiceButtons = new ArrayList<>();
+        for (int c = 1; c < old.length; c++) {
+            LinearLayout col = old[c];
+            for (int i = 0; i < col.getChildCount(); i++) {
+                View head = col.getChildAt(i), body = i + 1 < col.getChildCount() ? col.getChildAt(i + 1) : null;
+                if (head instanceof TextView && body instanceof LinearLayout && "group".equals(body.getTag())) {
+                    sec.put(((TextView) head).getText().toString(), new View[]{head, body});
+                    i++;
+                } else if (c == 2 && head instanceof Button) {
+                    voiceButtons.add(head);
+                }
+            }
+            col.removeAllViews();
+        }
+        // Crowded sections in two.
+        split(sec, "Stories", "Characters", "Sounds and effects", "Laugh aloud", "Sighs, gasps and groans aloud", "Mark scene changes",
+                "Sound effects in stories", "Sound effects volume", "Hear a drama sample");
+        split(sec, "Tone and pauses", "Tone", "Pauses", "Pause between paragraphs", "Pause around headings", "Pause after a question",
+                "More natural rhythm", "Pause when the voice changes");
+        split(sec, "Bible voices", "Bible voices", "Voice tests", "Hear every voice", "Voice lab", "Hear a Bible drama sample");
+        rename(sec, "Bible", "Bible references");
+        rename(sec, "While reading", "Reading controls");
+
+        LinearLayout reading = tabPage("Reading", "What is read, what is left out, how words are said, and how it goes on to the next page.");
+        for (String n : new String[]{"How it reads", "Next page", "Open & read", "Leave out", "Pronunciation", "How words are said"}) put(reading, sec, n);
+        LinearLayout voices = tabPage("Voices", "The voices that read, how fast and how high, and the pauses between sentences and paragraphs.");
+        for (String n : new String[]{"Voices", "Speed and pitch", "Pauses", "Tone", "Voice app"}) put(voices, sec, n);
+        for (View b : voiceButtons) voices.addView(b, Theme.spaced(this, b == voiceButtons.get(0) ? 20 : 8));
+        LinearLayout stories = tabPage("Stories & Bible", "A voice for each character, laughs and sound effects in stories, "
+                + "and the voices of God, Jesus and Satan when the Bible is read.");
+        for (String n : new String[]{"Characters", "Sounds and effects", "Bible voices", "Bible references", "Voice tests"}) put(stories, sec, n);
+        LinearLayout more = tabPage("More", "The floating button, controls while reading, internet and translation, and the app itself.");
+        for (String n : new String[]{"Floating button", "Reading controls", "Internet and translation", "App"}) put(more, sec, n);
+        // Anything not placed above (a section added later) still shows, under More.
+        for (String n : new ArrayList<>(sec.keySet())) put(more, sec, n);
+        return new LinearLayout[]{old[0], reading, voices, stories, more};
+    }
+
+    private LinearLayout tabPage(String title, String what) {
+        LinearLayout col = column();
+        col.addView(pageTitle(title));
+        TextView t = Theme.body(this, what, Theme.MUTED, 13.5f);
+        t.setPadding(Theme.dp(this, 4), Theme.dp(this, 2), 0, 0);
+        col.addView(t);
+        return col;
+    }
+
+    private static void put(LinearLayout col, java.util.Map<String, View[]> sec, String name) {
+        View[] hv = sec.remove(name);
+        if (hv == null) return;
+        col.addView(hv[0]);
+        col.addView(hv[1]);
+    }
+
+    private static void rename(java.util.Map<String, View[]> sec, String from, String to) {
+        View[] hv = sec.remove(from);
+        if (hv == null) return;
+        ((TextView) hv[0]).setText(to);
+        sec.put(to, hv);
+    }
+
+    /** The rows of section "from" named in moved go to a new section "second"; the rest stay, under the name "first". */
+    private void split(java.util.Map<String, View[]> sec, String from, String first, String second, String... moved) {
+        View[] hv = sec.remove(from);
+        if (hv == null) return;
+        java.util.Set<String> go = new java.util.HashSet<>(java.util.Arrays.asList(moved));
+        LinearLayout g = (LinearLayout) hv[1], g2 = Ui.group(this);
+        List<View> rows = new ArrayList<>();
+        for (int k = 0; k < g.getChildCount(); k++) {
+            View v = g.getChildAt(k);
+            if (v.getClass() != View.class) rows.add(v); // (not the hairlines between rows)
+        }
+        g.removeAllViews();
+        for (View r : rows) {
+            String name = r.getTag() instanceof String && ((String) r.getTag()).startsWith("set:") ? ((String) r.getTag()).substring(4) : "";
+            Ui.add(go.contains(name) ? g2 : g, r);
+        }
+        ((TextView) hv[0]).setText(first);
+        sec.put(first, hv);
+        if (g2.getChildCount() > 0) sec.put(second, new View[]{Ui.section(this, second), g2});
     }
 
     // ------------------------------------------------------------ Reading
@@ -849,10 +942,11 @@ public class MainActivity extends Activity {
     }
 
     private final List<Found> allSettings = new ArrayList<>();
-    private static final String[] TAB_NAMES = {"Home", "Reading", "Voice", "Controls"};
+    private static final String[] TAB_NAMES = {"Home", "Reading", "Voices", "Stories & Bible", "More"};
     /** Sections that start closed, so each page opens short: the less often needed ones. */
     private static final java.util.Set<String> CLOSED = new java.util.HashSet<>(java.util.Arrays.asList(
-            "Open & read", "How words are said", "Leave out", "Tone and pauses", "Internet and translation", "Voice app"));
+            "Open & read", "How words are said", "Leave out", "Tone", "Pauses", "Internet and translation", "Voice app", "Sounds and effects",
+            "Bible references", "Voice tests", "App"));
 
     /** Makes each section fold away when its title is tapped, and lists every setting for the search. */
     private void tidy(int tab, LinearLayout col) {

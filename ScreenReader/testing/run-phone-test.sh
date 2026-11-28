@@ -225,7 +225,7 @@ app_screens() {
   local size W H
   size=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1)
   W=${size%x*}; H=${size#*x}; W=${W:-1080}; H=${H:-2400}
-  for t in 0 1 2 3; do
+  for t in 0 1 2 3 4; do
     adb shell am start -W -n $Z/.MainActivity --activity-clear-top --activity-single-top --ei tab $t > /dev/null 2>&1
     sleep 3
     shot "app-$t-top"
