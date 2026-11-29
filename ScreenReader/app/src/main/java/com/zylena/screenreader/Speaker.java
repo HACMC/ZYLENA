@@ -1229,10 +1229,12 @@ final class Speaker {
             p *= (1f + (kind[0] - 1f) * strength) * (1f + (feel[0] - 1f) * strength);
             r *= (1f + (kind[1] - 1f) * strength) * (1f + (feel[1] - 1f) * strength);
             // A story is read a little under full loudness, so that a shout can be louder than the rest.
-            float base = s.story && TextPrep.feelOn ? 0.8f : 1f;
-            float loud = Math.max(0.3f, Math.min(1f, base * (1f + (kind[2] - 1f) * strength) * (1f + (feel[2] - 1f) * strength)));
-            if (divineLine) loud = Math.max(loud, 0.9f); // God's words are never quiet
-            if (asHeard) loud = 1f; // (as "Hear every voice" plays him)
+            // How loud, from the user's volumes (Voices > Volume): each kind of voice has its own.
+            final float mine = volumeOf(parts.get(k)[3]);
+            float base = (s.story && TextPrep.feelOn ? Prefs.num(ctx, "vol_story", 0.8f) : 1f) * mine;
+            float loud = Math.max(0.05f, Math.min(1f, base * (1f + (kind[2] - 1f) * strength) * (1f + (feel[2] - 1f) * strength)));
+            if (divineLine) loud = Math.min(1f, mine); // God's words are never made quieter by a feeling or by the story's level
+            if (asHeard) loud = Math.min(1f, mine); // (as "Hear every voice" plays him)
             android.os.Bundle how = null;
             if (loud < 0.99f) {
                 how = new android.os.Bundle();
@@ -1278,6 +1280,19 @@ final class Speaker {
     }
 
     // ------------------------------------------------------------ God's voice
+
+    /** The user's volume for this voice (Voices > Volume), 1 unless changed. */
+    private float volumeOf(String who) {
+        String v = Cast.voice(who);
+        String key = v == null || v.isEmpty() || who.startsWith("~") ? "vol_teller"
+                : v.equals("m") ? "vol_bible"
+                : v.equals(Cast.DIVINE_CODE) ? "vol_god"
+                : v.equals(Cast.JESUS_CODE) ? "vol_jesus"
+                : v.equals(Cast.SPIRIT_CODE) ? "vol_spirit"
+                : who.contains("^villain") || who.contains("^demon") ? "vol_satan"
+                : Cast.isCode(v) ? "vol_chars" : "vol_teller";
+        return Math.max(0.05f, Math.min(1f, Prefs.num(ctx, key, 1f)));
+    }
 
     /**
      * How the voice of God, Jesus and the Holy Spirit is made. Asking the engine for a lower pitch is not enough:

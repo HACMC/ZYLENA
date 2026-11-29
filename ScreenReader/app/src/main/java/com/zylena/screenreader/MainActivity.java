@@ -509,7 +509,7 @@ public class MainActivity extends Activity {
         LinearLayout reading = tabPage("Reading", "What is read, what is left out, how words are said, and how it goes on to the next page.");
         for (String n : new String[]{"How it reads", "Next page", "Open & read", "Leave out", "Pronunciation", "How words are said"}) put(reading, sec, n);
         LinearLayout voices = tabPage("Voices", "The voices that read, how fast and how high, and the pauses between sentences and paragraphs.");
-        for (String n : new String[]{"Voices", "Speed and pitch", "Pauses", "Tone", "Voice app"}) put(voices, sec, n);
+        for (String n : new String[]{"Voices", "Speed and pitch", "Volume", "Pauses", "Tone", "Voice app"}) put(voices, sec, n);
         for (View b : voiceButtons) voices.addView(b, Theme.spaced(this, b == voiceButtons.get(0) ? 20 : 8));
         LinearLayout stories = tabPage("Stories & Bible", "A voice for each character, laughs and sound effects in stories, "
                 + "and the voices of God, Jesus and Satan when the Bible is read.");
@@ -718,6 +718,19 @@ public class MainActivity extends Activity {
                     applyNow();
                 }));
         col.addView(s);
+
+        // Each kind of voice has a loudness of its own (1 = the phone's media volume), to set while testing.
+        col.addView(Ui.section(this, "Volume"));
+        LinearLayout vol = Ui.group(this);
+        Ui.add(vol, numSlider(R.drawable.ic_eq, "Storyteller", 0.1f, 1f, 0.05f, "vol_teller", 1f, "%.2f"));
+        Ui.add(vol, numSlider(R.drawable.ic_book, "Bible voice (verses)", 0.1f, 1f, 0.05f, "vol_bible", 1f, "%.2f"));
+        Ui.add(vol, numSlider(R.drawable.ic_person, "Story characters", 0.1f, 1f, 0.05f, "vol_chars", 1f, "%.2f"));
+        Ui.add(vol, numSlider(R.drawable.ic_eq, "Whole story (Wattpad and other story apps)", 0.1f, 1f, 0.05f, "vol_story", 0.8f, "%.2f"));
+        Ui.add(vol, numSlider(R.drawable.ic_person, "God the Father", 0.1f, 1f, 0.05f, "vol_god", 1f, "%.2f"));
+        Ui.add(vol, numSlider(R.drawable.ic_person, "Jesus", 0.1f, 1f, 0.05f, "vol_jesus", 1f, "%.2f"));
+        Ui.add(vol, numSlider(R.drawable.ic_person, "Holy Spirit", 0.1f, 1f, 0.05f, "vol_spirit", 1f, "%.2f"));
+        Ui.add(vol, numSlider(R.drawable.ic_person, "Satan and demons", 0.1f, 1f, 0.05f, "vol_satan", 1f, "%.2f"));
+        col.addView(vol);
 
         col.addView(Ui.section(this, "Stories"));
         LinearLayout st = Ui.group(this);
