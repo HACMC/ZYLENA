@@ -489,7 +489,7 @@ public class MainActivity extends Activity {
             for (int i = 0; i < col.getChildCount(); i++) {
                 View head = col.getChildAt(i), body = i + 1 < col.getChildCount() ? col.getChildAt(i + 1) : null;
                 if (head instanceof TextView && body instanceof LinearLayout && "group".equals(body.getTag())) {
-                    sec.put(((TextView) head).getText().toString(), new View[]{head, body});
+                    sec.put(key(((TextView) head).getText().toString()), new View[]{head, body});
                     i++;
                 } else if (c == 2 && head instanceof Button) {
                     voiceButtons.add(head);
@@ -530,23 +530,28 @@ public class MainActivity extends Activity {
         return col;
     }
 
+    /** A section's name as kept here: section titles are shown in capitals ("HOW IT READS"). */
+    private static String key(String name) {
+        return name.toUpperCase(java.util.Locale.ROOT);
+    }
+
     private static void put(LinearLayout col, java.util.Map<String, View[]> sec, String name) {
-        View[] hv = sec.remove(name);
+        View[] hv = sec.remove(key(name));
         if (hv == null) return;
         col.addView(hv[0]);
         col.addView(hv[1]);
     }
 
     private static void rename(java.util.Map<String, View[]> sec, String from, String to) {
-        View[] hv = sec.remove(from);
+        View[] hv = sec.remove(key(from));
         if (hv == null) return;
-        ((TextView) hv[0]).setText(to);
-        sec.put(to, hv);
+        ((TextView) hv[0]).setText(key(to));
+        sec.put(key(to), hv);
     }
 
     /** The rows of section "from" named in moved go to a new section "second"; the rest stay, under the name "first". */
     private void split(java.util.Map<String, View[]> sec, String from, String first, String second, String... moved) {
-        View[] hv = sec.remove(from);
+        View[] hv = sec.remove(key(from));
         if (hv == null) return;
         java.util.Set<String> go = new java.util.HashSet<>(java.util.Arrays.asList(moved));
         LinearLayout g = (LinearLayout) hv[1], g2 = Ui.group(this);
@@ -560,9 +565,9 @@ public class MainActivity extends Activity {
             String name = r.getTag() instanceof String && ((String) r.getTag()).startsWith("set:") ? ((String) r.getTag()).substring(4) : "";
             Ui.add(go.contains(name) ? g2 : g, r);
         }
-        ((TextView) hv[0]).setText(first);
-        sec.put(first, hv);
-        if (g2.getChildCount() > 0) sec.put(second, new View[]{Ui.section(this, second), g2});
+        ((TextView) hv[0]).setText(key(first));
+        sec.put(key(first), hv);
+        if (g2.getChildCount() > 0) sec.put(key(second), new View[]{Ui.section(this, second), g2});
     }
 
     // ------------------------------------------------------------ Reading
@@ -961,6 +966,11 @@ public class MainActivity extends Activity {
             "Open & read", "How words are said", "Leave out", "Tone", "Pauses", "Internet and translation", "Voice app", "Sounds and effects",
             "Bible references", "Voice tests", "App"));
 
+    private static boolean closedAtFirst(String name) {
+        for (String c : CLOSED) if (c.equalsIgnoreCase(name)) return true;
+        return false;
+    }
+
     /** Makes each section fold away when its title is tapped, and lists every setting for the search. */
     private void tidy(int tab, LinearLayout col) {
         for (int i = 0; i + 1 < col.getChildCount(); i++) {
@@ -969,7 +979,7 @@ public class MainActivity extends Activity {
             final TextView title = (TextView) head;
             final String name = title.getText().toString();
             final View group = body;
-            boolean closed = getSharedPreferences("zylena_reader", MODE_PRIVATE).getBoolean("fold_" + name, CLOSED.contains(name));
+            boolean closed = getSharedPreferences("zylena_reader", MODE_PRIVATE).getBoolean("fold_" + name, closedAtFirst(name));
             fold(title, name, group, closed);
             title.setOnClickListener(v -> {
                 boolean now = group.getVisibility() == View.VISIBLE;
