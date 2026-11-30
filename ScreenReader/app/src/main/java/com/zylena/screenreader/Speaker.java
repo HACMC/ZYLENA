@@ -55,6 +55,70 @@ final class Speaker {
     private boolean pausedTrack;
     private volatile long sleepAt; // when the sleep timer stops reading; 0 = off
     private volatile int generation; // bumped on every speak/stop so stale work quits quietly
+    /** What is being said now, in plain words, for the "What's playing" card (none of the log's codes). */
+    static final class Now {
+        String who = "", voice = "", effect = "", feeling = "", levels = "";
+        int run, total;
+    }
+
+    /** The part being said now; null before anything was said. */
+    volatile Now now;
+    /** Called (on the main thread) each time another part starts. */
+    volatile Runnable nowChanged;
+    private final java.util.Map<String, Now> nowInfo = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private Now describe(String lang, String who, Voice v, VoiceFx.Style fx, String feel, boolean asHeard, boolean divine, float loud, float rate, float pitch, int run, TextPrep.Seg s) {
+        Now n = new Now();
+        n.run = run;
+        String code = Cast.voice(who);
+        boolean fil = lang.equals(TextPrep.FIL);
+        if (code == null || code.isEmpty() || who.startsWith("~")) n.who = "Storyteller";
+        else if (code.equals("m")) n.who = "Bible voice (the verses)";
+        else if (Cast.isCode(code)) {
+            String name = Cast.nameOf(code, false);
+            char g = Cast.genderOf(code);
+            n.who = name != null ? name : g == 'f' ? "A woman in the story" : g == 'm' ? "A man in the story" : "Someone in the story";
+        } else n.who = "Storyteller";
+        if (v == null) n.voice = "The phone's own " + (fil ? "Tagalog" : "English") + " voice";
+        else {
+            String b = base(v.getName());
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("-x-([a-z]{3})").matcher(b);
+            String short_ = m.find() ? m.group(1).toUpperCase(Locale.ROOT) : b;
+            char g = genderOf(v);
+            n.voice = short_ + " (" + (g == 'f' ? "woman's voice" : g == 'm' ? "man's voice" : "voice") + ", " + (fil ? "Tagalog" : "English") + ")  \u00B7  "
+                    + (v.isNetworkConnectionRequired() ? "online, from the internet" : "offline, on the phone");
+        }
+        if (fx == null) n.effect = asHeard ? "Plain phone voice (as on the test screen)" : "Plain phone voice, nothing changed";
+        else {
+            String what = fx.name.startsWith("deep") ? "God's deep voice" : fx.name.startsWith("spirit") ? "the Holy Spirit's soft voice"
+                    : fx.name.startsWith("jesus") ? "Jesus's voice" : fx.name.startsWith("villain") ? "Satan's voice" : fx.name.startsWith("demon") ? "a demon's voice"
+                    : fx.name.startsWith("feeling") ? "a feeling" : "a " + fx.name.replaceAll("_(fil|en)$", "") + " voice";
+            n.effect = "Changed into " + what + " (recorded, then played)";
+        }
+        n.feeling = feelWord(feel);
+        n.levels = String.format(Locale.US, "Volume %.2f  \u00B7  speed %.2f\u00D7  \u00B7  pitch %.2f\u00D7", loud, rate, pitch);
+        return n;
+    }
+
+    private static String feelWord(String f) {
+        if (f == null || f.isEmpty()) return "None";
+        switch (f.substring(0, 1)) {
+            case "w": return "Whispered";
+            case "s": return "Shouted";
+            case "d": return "Sad";
+            case "j": return "Happy";
+            case "l": return "Laughing";
+            case "t": return "Tender";
+            case "p": return "Pleading";
+            case "h": return "Sighing";
+            case "m": return "Sly";
+            case "r": return "Rushed";
+            case "a": return "Angry";
+            case "f": return "Afraid";
+            default: return "Some feeling";
+        }
+    }
+
     private final java.util.Set<String> bibleVoiceLogged = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private int announcedGen = -1; // "Announce who is speaking": the reading and the character last named in it
     private String announced;
@@ -154,6 +218,13 @@ final class Speaker {
     private void partStarted(int i, int k, int gen) {
         List<TextPrep.Seg> runs = currentRuns;
         if (gen != generation || i < 0 || i >= runs.size()) return;
+        Now n = nowInfo.get(gen + ":" + i + ":" + k);
+        if (n != null) {
+            n.total = runs.size();
+            now = n;
+            Runnable l = nowChanged;
+            if (l != null) main.post(l);
+        }
         // The sound effect is not played from here: the reading is held for it (see sfxNow), so it is heard clearly.
     }
 
@@ -348,6 +419,7 @@ final class Speaker {
         Logs.d(ctx, "speak " + segs.size() + " pieces, track=" + track + ", app " + (TextPrep.faithApp ? "religious" : "story")
                 + ", Bible voice " + (TextPrep.bibleVoice ? "on" : "off") + ", announce who is speaking " + (Prefs.flag(ctx, "announce_speaker", false) ? "on" : "off"));
         bibleVoiceLogged.clear();
+        nowInfo.clear();
         // One run per screen line, with a short breath between paragraphs. A whole paragraph goes to the voice
         // in one piece where it can: the voice waits a moment before each piece, which sounds wrong mid-paragraph.
         List<TextPrep.Seg> runs = TextPrep.merge(segs, 350, 900, false, true);
@@ -1247,6 +1319,8 @@ final class Speaker {
             partSpan.put(id, new float[]{partsDone / partsTotal, plen / partsTotal, plen});
             partsDone += plen;
             final float fr = rateFor(lang) * r, fp = pitch * p, fl = loud;
+            // For the "What's playing" card: this part, in plain words.
+            nowInfo.put(gen + ":" + i + ":" + k, describe(lang, who, lastSet, fx, asHeard ? "" : effCode, asHeard, divineLine, loud, fr, fp, i, s));
             final android.os.Bundle fhow = how;
             // A breath when another voice takes over, if the user wants one.
             final boolean breath = change > 0 && k > 0 && !Cast.voice(who).equals(Cast.voice(parts.get(k - 1)[3]));

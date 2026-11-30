@@ -24,7 +24,8 @@ final class Shortcuts {
             {"audio", "💾", "Save audio"},
             {"fix", "✎", "Fix a word"},
             {"wrong", "⚑", "Sounded wrong"},
-            {"here", "👆", "Read from here"}};
+            {"here", "👆", "Read from here"},
+            {"now", "📊", "What's playing"}};
 
     static final int SLOTS = 4;
 

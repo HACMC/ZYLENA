@@ -2783,6 +2783,10 @@ public class ReaderService extends AccessibilityService {
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.addView(chip("\uD83D\uDC46 Read from here", this::pickStart));
+        bar.addView(chip("\uD83D\uDCCA What's playing", () -> {
+            closePanel();
+            toggleNowCard();
+        }));
         bar.addView(chip("From top", () -> speakFrom(0)));
         bar.addView(chip("\u23EE Back", () -> sp.skip(-1)));
         android.widget.Button[] pauseBtn = new android.widget.Button[1];
@@ -3585,6 +3589,9 @@ public class ReaderService extends AccessibilityService {
             case "here":
                 pickStart();
                 break;
+            case "now":
+                toggleNowCard();
+                break;
             case "fix":
                 fixWord();
                 break;
@@ -3597,6 +3604,145 @@ public class ReaderService extends AccessibilityService {
     }
 
     private android.widget.FrameLayout fan;
+
+    // ---- "What's playing": a small card that says, in plain words, who is speaking and how ----
+
+    private LinearLayout nowCard;
+    private TextView nowText;
+    private WindowManager.LayoutParams nowLp;
+    private final Runnable nowTick = new Runnable() {
+        @Override
+        public void run() {
+            if (nowCard == null) return;
+            fillNowCard();
+            main.postDelayed(this, 1000);
+        }
+    };
+
+    @SuppressLint("ClickableViewAccessibility")
+    private void toggleNowCard() {
+        if (nowCard != null) {
+            hideNowCard();
+            return;
+        }
+        Logs.d(this, "what's playing: shown");
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(Theme.dp(this, 16));
+        bg.setColor(0xE6161113);
+        bg.setStroke(Theme.dp(this, 1), Theme.LINE_STRONG);
+        card.setBackground(bg);
+        int p = Theme.dp(this, 12);
+        card.setPadding(p, p / 2, p / 2, p);
+        LinearLayout top = new LinearLayout(this);
+        top.setOrientation(LinearLayout.HORIZONTAL);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        TextView title = Theme.body(this, "\uD83D\uDCCA  What's playing", Theme.GOLD_LIGHT, 14);
+        title.setTypeface(Theme.sansBold(this));
+        top.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView close = Theme.body(this, "\u2715", Theme.INK, 18);
+        close.setPadding(p, p / 2, p / 2, p / 2);
+        close.setContentDescription("Close");
+        close.setOnClickListener(v -> hideNowCard());
+        top.addView(close);
+        card.addView(top);
+        nowText = Theme.body(this, "", Theme.INK, 13);
+        nowText.setLineSpacing(0, 1.15f);
+        nowText.setPadding(0, Theme.dp(this, 4), Theme.dp(this, 6), 0);
+        card.addView(nowText);
+        TextView hint = Theme.body(this, "Drag the title to move it. Hold the card to copy what it says.", Theme.MUTED, 11);
+        hint.setPadding(0, Theme.dp(this, 6), 0, 0);
+        card.addView(hint);
+        // Drag by the title row.
+        final float[] down = new float[4];
+        top.setOnTouchListener((v, ev) -> {
+            switch (ev.getAction()) {
+                case MotionEvent.ACTION_DOWN:
+                    down[0] = ev.getRawX();
+                    down[1] = ev.getRawY();
+                    down[2] = nowLp.x;
+                    down[3] = nowLp.y;
+                    return false;
+                case MotionEvent.ACTION_MOVE:
+                    nowLp.x = Math.round(down[2] + ev.getRawX() - down[0]);
+                    nowLp.y = Math.round(down[3] + ev.getRawY() - down[1]);
+                    try {
+                        wm.updateViewLayout(nowCard, nowLp);
+                    } catch (Exception ignored) {
+                    }
+                    return true;
+                default:
+                    return false;
+            }
+        });
+        card.setOnLongClickListener(v -> {
+            android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("What's playing", nowText.getText()));
+            android.widget.Toast.makeText(this, "Copied. Paste it in a message to send it.", android.widget.Toast.LENGTH_SHORT).show();
+            return true;
+        });
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        nowLp = new WindowManager.LayoutParams((int) (dm.widthPixels * 0.86f), WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT);
+        nowLp.gravity = Gravity.TOP | Gravity.START;
+        nowLp.x = (int) (dm.widthPixels * 0.07f);
+        nowLp.y = usableScreen().top + Theme.dp(this, 60);
+        try {
+            wm.addView(card, nowLp);
+            nowCard = card;
+        } catch (Exception e) {
+            Logs.d(this, "what's playing: could not show the card (" + e + ")");
+            return;
+        }
+        Speaker.get(this).nowChanged = this::fillNowCard;
+        main.post(nowTick);
+    }
+
+    private void hideNowCard() {
+        main.removeCallbacks(nowTick);
+        Speaker.get(this).nowChanged = null;
+        if (nowCard == null) return;
+        try {
+            wm.removeView(nowCard);
+        } catch (Exception ignored) {
+        }
+        nowCard = null;
+        Logs.d(this, "what's playing: hidden");
+    }
+
+    /** The card's words: what ZYLENA is doing, and who is speaking in which voice, plainly. */
+    private void fillNowCard() {
+        if (nowCard == null || nowText == null) return;
+        Speaker sp = Speaker.get(this);
+        String doing = scanning ? "Scanning the page before reading\u2026" : placing || goingUp ? "Going to where reading starts\u2026"
+                : sp.isPaused() ? "Paused" : sp.isSpeaking() ? "Reading" : "Not reading";
+        StringBuilder t = new StringBuilder();
+        t.append("Now: ").append(doing).append('\n');
+        String app = pkg == null || pkg.isEmpty() ? "" : appLabel(pkg);
+        if (!app.isEmpty()) t.append("App: ").append(app).append(TextPrep.faithApp ? " (religious: only God, Jesus, the Spirit and Satan have voices)" : " (story: every character has a voice)").append('\n');
+        t.append("Translate: ").append(Prefs.translate(this) ? translateName().replace("Translate: ", "") : "off").append('\n');
+        Speaker.Now n = sp.now;
+        if (n != null && (sp.isSpeaking() || sp.isPaused())) {
+            t.append('\n');
+            t.append("Speaking: ").append(n.who).append('\n');
+            t.append("Voice: ").append(n.voice).append('\n');
+            t.append("Sound: ").append(n.effect).append('\n');
+            t.append("Feeling: ").append(n.feeling).append('\n');
+            t.append(n.levels).append('\n');
+            if (n.total > 0) t.append("Part ").append(n.run + 1).append(" of ").append(n.total);
+        }
+        nowText.setText(t.toString().trim());
+    }
+
+    private String appLabel(String p) {
+        try {
+            return String.valueOf(getPackageManager().getApplicationLabel(getPackageManager().getApplicationInfo(p, 0)));
+        } catch (Exception e) {
+            return p;
+        }
+    }
 
     // ---- "Read from here": touch a paragraph on the page itself and reading starts there ----
 
@@ -3767,6 +3913,9 @@ public class ReaderService extends AccessibilityService {
         boolean hereChosen = false;
         for (String[] it : items) hereChosen |= it[0].equals("here");
         if (!hereChosen) items.add(0, new String[]{"here", "\uD83D\uDC46", "Read from here"});
+        boolean nowChosen = false;
+        for (String[] it : items) nowChosen |= it[0].equals("now");
+        if (!nowChosen) items.add(new String[]{"now", "\uD83D\uDCCA", nowCard != null ? "Hide what's playing" : "What's playing"});
         items.add(new String[]{"panel", "\u2630", "All controls"});
         items.add(new String[]{"search", "\uD83D\uDD0D", "Search settings"});
         android.widget.FrameLayout f = new android.widget.FrameLayout(this);
