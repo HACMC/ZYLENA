@@ -3730,6 +3730,8 @@ public class ReaderService extends AccessibilityService {
             t.append("Voice: ").append(n.voice).append('\n');
             t.append("Sound: ").append(n.effect).append('\n');
             t.append("Feeling: ").append(n.feeling).append('\n');
+            t.append("Said as: ").append(n.tone).append('\n');
+            t.append("Kind of text: ").append(n.kind).append('\n');
             t.append(n.levels).append('\n');
             if (n.total > 0) t.append("Part ").append(n.run + 1).append(" of ").append(n.total);
         }

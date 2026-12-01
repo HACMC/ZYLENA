@@ -57,7 +57,7 @@ final class Speaker {
     private volatile int generation; // bumped on every speak/stop so stale work quits quietly
     /** What is being said now, in plain words, for the "What's playing" card (none of the log's codes). */
     static final class Now {
-        String who = "", voice = "", effect = "", feeling = "", levels = "";
+        String who = "", voice = "", effect = "", feeling = "", tone = "", kind = "", levels = "";
         int run, total;
     }
 
@@ -67,7 +67,8 @@ final class Speaker {
     volatile Runnable nowChanged;
     private final java.util.Map<String, Now> nowInfo = new java.util.concurrent.ConcurrentHashMap<>();
 
-    private Now describe(String lang, String who, Voice v, VoiceFx.Style fx, String feel, boolean asHeard, boolean divine, float loud, float rate, float pitch, int run, TextPrep.Seg s) {
+    private Now describe(String lang, String who, Voice v, VoiceFx.Style fx, String feel, boolean asHeard, boolean divine, float loud, float rate, float pitch,
+                         int run, TextPrep.Seg s, String tone, boolean tonesOn) {
         Now n = new Now();
         n.run = run;
         String code = Cast.voice(who);
@@ -88,16 +89,63 @@ final class Speaker {
             n.voice = short_ + " (" + (g == 'f' ? "woman's voice" : g == 'm' ? "man's voice" : "voice") + ", " + (fil ? "Tagalog" : "English") + ")  \u00B7  "
                     + (v.isNetworkConnectionRequired() ? "online, from the internet" : "offline, on the phone");
         }
-        if (fx == null) n.effect = asHeard ? "Plain phone voice (as on the test screen)" : "Plain phone voice, nothing changed";
+        String fw = feelWord(feel);
+        if (fx == null) n.effect = asHeard ? "Phone voice as it is (as on the test screen)" : "Phone voice as it is (only its speed, pitch and loudness set)";
         else {
             String what = fx.name.startsWith("deep") ? "God's deep voice" : fx.name.startsWith("spirit") ? "the Holy Spirit's soft voice"
                     : fx.name.startsWith("jesus") ? "Jesus's voice" : fx.name.startsWith("villain") ? "Satan's voice" : fx.name.startsWith("demon") ? "a demon's voice"
-                    : fx.name.startsWith("feeling") ? "a feeling" : "a " + fx.name.replaceAll("_(fil|en)$", "") + " voice";
+                    : fx.name.startsWith("feeling") ? "a " + fw.toLowerCase(Locale.ROOT) + " sound" : "a " + fx.name.replaceAll("_(fil|en)$", "") + " voice";
             n.effect = "Changed into " + what + " (recorded, then played)";
         }
-        n.feeling = feelWord(feel);
+        n.feeling = fw.equals("None") ? "None" : fw + " (" + feelHow(feel) + ")";
+        n.tone = asHeard ? "As Jesus is heard on the test screen (no tones)" : !tonesOn ? "Plain (Expressive reading is off)" : toneWord(tone);
+        String kind = s.mood == null || s.mood.isEmpty() ? "" : s.mood;
+        n.kind = asHeard || kind.isEmpty() ? "Plain" : kind.substring(0, 1).toUpperCase(Locale.ROOT) + kind.substring(1) + " (" + kindHow(kind) + ")";
         n.levels = String.format(Locale.US, "Volume %.2f  \u00B7  speed %.2f\u00D7  \u00B7  pitch %.2f\u00D7", loud, rate, pitch);
         return n;
+    }
+
+    private static String toneWord(String t) {
+        switch (t == null ? "" : t) {
+            case "q": return "Question (asking: a little higher and slower, a pause after)";
+            case "e": return "Exclamation (livelier, a little higher)";
+            case "h": return "Heading (calmer, slower)";
+            case "v": return "Quoted verse (calmer, slower)";
+            case "t": return "Trailing off\u2026 (slower, softer, a pause after)";
+            case "c": return "Cut off\u2014 (a short pause after)";
+            case "b": return "A beat (a short pause after)";
+            default: return "Plain sentence";
+        }
+    }
+
+    private static String kindHow(String k) {
+        switch (k) {
+            case "calm": return "a little slower";
+            case "suspense": return "lower and slower";
+            case "romance": return "softer, slower";
+            case "lively": return "quicker, higher";
+            case "sad": return "lower, slower, softer";
+            case "action": return "quicker";
+            default: return "as it is";
+        }
+    }
+
+    private static String feelHow(String f) {
+        switch (f.substring(0, 1)) {
+            case "w": return "very soft, lower, slower";
+            case "s": return "louder, higher, quicker";
+            case "d": return "lower, slower, softer";
+            case "j": return "higher, brighter";
+            case "l": return "light and quick";
+            case "t": return "soft and slow";
+            case "p": return "a little higher, slower";
+            case "h": return "breathy, slow, low";
+            case "m": return "low, slow, smooth";
+            case "r": return "fast, rushed";
+            case "a": return "louder, lower, sharp";
+            case "f": return "higher, quicker";
+            default: return "changed";
+        }
     }
 
     private static String feelWord(String f) {
@@ -1320,7 +1368,7 @@ final class Speaker {
             partsDone += plen;
             final float fr = rateFor(lang) * r, fp = pitch * p, fl = loud;
             // For the "What's playing" card: this part, in plain words.
-            nowInfo.put(gen + ":" + i + ":" + k, describe(lang, who, lastSet, fx, asHeard ? "" : effCode, asHeard, divineLine, loud, fr, fp, i, s));
+            nowInfo.put(gen + ":" + i + ":" + k, describe(lang, who, lastSet, fx, asHeard ? "" : effCode, asHeard, divineLine, loud, fr, fp, i, s, t, tone));
             final android.os.Bundle fhow = how;
             // A breath when another voice takes over, if the user wants one.
             final boolean breath = change > 0 && k > 0 && !Cast.voice(who).equals(Cast.voice(parts.get(k - 1)[3]));
