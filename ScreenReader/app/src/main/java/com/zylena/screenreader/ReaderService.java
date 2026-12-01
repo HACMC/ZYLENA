@@ -70,6 +70,7 @@ public class ReaderService extends AccessibilityService {
         instance = this;
         Logs.catchCrashes(this);
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
+        Speaker.get(this).whoChanged = this::showWho; // "Show who is speaking"
         if (look == null) {
             android.os.HandlerThread t = new android.os.HandlerThread("zylena-look");
             t.start();
@@ -4069,6 +4070,70 @@ public class ReaderService extends AccessibilityService {
             banner = t;
         } catch (Exception ignored) {
         }
+    }
+
+    // ---- "Show who is speaking": a small label at the top of the screen ----
+
+    private TextView whoPill;
+    private final Runnable whoTick = new Runnable() {
+        @Override
+        public void run() {
+            if (whoPill == null) return;
+            Speaker sp = Speaker.get(ReaderService.this);
+            if (!sp.isSpeaking() && !sp.isPaused()) {
+                hideWho();
+                return;
+            }
+            main.postDelayed(this, 1000);
+        }
+    };
+
+    /** Another part started: the label says who is speaking now (when "Show who is speaking" is on). */
+    private void showWho() {
+        Speaker.Now n = Speaker.get(this).now;
+        if (n == null || n.badge.isEmpty() || !Prefs.flag(this, "show_speaker", true) || wm == null) {
+            hideWho();
+            return;
+        }
+        String text = "\uD83C\uDF99  " + n.badge;
+        if (whoPill != null) {
+            whoPill.setText(text);
+            return;
+        }
+        TextView t = new TextView(this);
+        t.setText(text);
+        t.setTextColor(0xFF0D0B0C);
+        t.setTextSize(14);
+        t.setTypeface(Theme.sansBold(this));
+        int ph = Theme.dp(this, 14), pv = Theme.dp(this, 7);
+        t.setPadding(ph, pv, ph, pv);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(Theme.dp(this, 99));
+        bg.setColor(0xE6F0D690);
+        t.setBackground(bg);
+        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                PixelFormat.TRANSLUCENT);
+        lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+        lp.y = usableScreen().top + Theme.dp(this, 8);
+        try {
+            wm.addView(t, lp);
+            whoPill = t;
+            main.removeCallbacks(whoTick);
+            main.postDelayed(whoTick, 1000);
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void hideWho() {
+        main.removeCallbacks(whoTick);
+        if (whoPill == null) return;
+        try {
+            wm.removeView(whoPill);
+        } catch (Exception ignored) {
+        }
+        whoPill = null;
     }
 
     private void hideBanner() {

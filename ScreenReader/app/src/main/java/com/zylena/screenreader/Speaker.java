@@ -58,6 +58,8 @@ final class Speaker {
     /** What is being said now, in plain words, for the "What's playing" card (none of the log's codes). */
     static final class Now {
         String who = "", voice = "", effect = "", feeling = "", tone = "", kind = "", levels = "";
+        /** The short label shown at the top of the screen: "Narrator speaking", "Jesus speaking". */
+        String badge = "";
         int run, total;
     }
 
@@ -65,6 +67,8 @@ final class Speaker {
     volatile Now now;
     /** Called (on the main thread) each time another part starts. */
     volatile Runnable nowChanged;
+    /** Called (on the main thread) each time another part starts, for the "who is speaking" label on screen. */
+    volatile Runnable whoChanged;
     private final java.util.Map<String, Now> nowInfo = new java.util.concurrent.ConcurrentHashMap<>();
 
     private Now describe(String lang, String who, Voice v, VoiceFx.Style fx, String feel, boolean asHeard, boolean divine, float loud, float rate, float pitch,
@@ -80,6 +84,9 @@ final class Speaker {
             char g = Cast.genderOf(code);
             n.who = name != null ? name : g == 'f' ? "A woman in the story" : g == 'm' ? "A man in the story" : "Someone in the story";
         } else n.who = "Storyteller";
+        n.badge = n.who.equals("Storyteller") ? "Narrator speaking" : n.who.startsWith("Bible voice") ? "Bible verse"
+                : n.who.startsWith("A woman") ? "A woman speaking" : n.who.startsWith("A man") ? "A man speaking"
+                : n.who.startsWith("Someone") ? "Someone speaking" : n.who + " speaking";
         if (v == null) n.voice = "The phone's own " + (fil ? "Tagalog" : "English") + " voice";
         else {
             String b = base(v.getName());
@@ -168,8 +175,6 @@ final class Speaker {
     }
 
     private final java.util.Set<String> bibleVoiceLogged = java.util.concurrent.ConcurrentHashMap.newKeySet();
-    private int announcedGen = -1; // "Announce who is speaking": the reading and the character last named in it
-    private String announced;
     private volatile boolean speaking;
     private Listener listener;
 
@@ -272,6 +277,8 @@ final class Speaker {
             now = n;
             Runnable l = nowChanged;
             if (l != null) main.post(l);
+            Runnable w = whoChanged;
+            if (w != null) main.post(w);
         }
         // The sound effect is not played from here: the reading is held for it (see sfxNow), so it is heard clearly.
     }
@@ -465,7 +472,7 @@ final class Speaker {
         tracking = track;
         setSpeaking(true);
         Logs.d(ctx, "speak " + segs.size() + " pieces, track=" + track + ", app " + (TextPrep.faithApp ? "religious" : "story")
-                + ", Bible voice " + (TextPrep.bibleVoice ? "on" : "off") + ", announce who is speaking " + (Prefs.flag(ctx, "announce_speaker", false) ? "on" : "off"));
+                + ", Bible voice " + (TextPrep.bibleVoice ? "on" : "off") + ", show who is speaking " + (Prefs.flag(ctx, "show_speaker", true) ? "on" : "off"));
         bibleVoiceLogged.clear();
         nowInfo.clear();
         // One run per screen line, with a short breath between paragraphs. A whole paragraph goes to the voice
@@ -1222,23 +1229,6 @@ final class Speaker {
                 }
             }
             sfxAt.put(i, at);
-        }
-        // "Announce who is speaking" (Settings, off unless chosen): the storyteller says the name before a character's words,
-        // each time somebody else starts to speak.
-        if (Prefs.flag(ctx, "announce_speaker", false)) {
-            if (announcedGen != gen) {
-                announcedGen = gen;
-                announced = null;
-            }
-            String[] lastNamed = {announced};
-            List<String> named = new ArrayList<>();
-            int first = VoiceParts.nameSpeakers(parts, lastNamed, s.who, named);
-            announced = lastNamed[0];
-            if (first >= 0) {
-                Integer at = sfxAt.get(i);
-                if (at != null && at >= first) sfxAt.put(i, at + named.size());
-            }
-            if (!named.isEmpty()) Logs.d(ctx, "announced in run " + i + ": " + String.join(", ", named));
         }
         // Reading waits while an effect plays, so the sound and the voice are each heard clearly.
         long sfxHold = 0;
