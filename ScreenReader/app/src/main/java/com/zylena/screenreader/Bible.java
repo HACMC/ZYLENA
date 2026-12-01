@@ -245,6 +245,24 @@ final class Bible {
      * Ang Biblia (1905) for Tagalog text or the King James Version for English. Long passages stop
      * after a dozen verses so one reference doesn't take over the lesson.
      */
+    /**
+     * Whether the text just before a reference already quotes that passage: most of the passage's words are there (a version
+     * that differs a little, "buhay, mabisa" or "buhay, at mabisa", still counts).
+     */
+    static boolean quotedBefore(String before, String passage) {
+        String b = before.length() > 1500 ? before.substring(before.length() - 1500) : before;
+        java.util.Set<String> have = new java.util.HashSet<>();
+        for (String w : b.toLowerCase(Locale.ROOT).split("[^\\p{L}]+")) if (w.length() >= 3) have.add(w);
+        if (have.size() < 4) return false;
+        int all = 0, found = 0;
+        for (String w : passage.toLowerCase(Locale.ROOT).split("[^\\p{L}]+")) {
+            if (w.length() < 3) continue;
+            all++;
+            if (have.contains(w)) found++;
+        }
+        return all >= 4 && found * 10 >= all * 6;
+    }
+
     static String withVerses(String text, boolean fil) {
         Verses src = source;
         if (src == null) return text;
@@ -269,6 +287,8 @@ final class Bible {
                 if (bc != null) words = bc.text;
             }
             if (words != null && alreadyRead(verseKeys(book, Integer.parseInt(m.group("c")), v))) words = null;
+            // The page quotes the verse itself just before its reference (a memory verse): it is not read a second time.
+            if (words != null && quotedBefore(text.substring(0, m.start()), words)) words = null;
             String out = m.group();
             if (words != null) {
                 words = words.replaceAll("[\\s,;:]+$", "");

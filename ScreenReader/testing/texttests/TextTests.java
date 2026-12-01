@@ -635,6 +635,31 @@ public class TextTests {
             check("EGW: a paragraph that is a quoted verse is the Bible voice's", "m".equals(known), seen.toString());
             TextPrep.bibleVoice = bv;
         }
+        // A memory verse printed in full before its reference is not read again from the built-in Bible.
+        {
+            Bible.Verses was = Bible.source;
+            Bible.source = new Bible.Verses() {
+                @Override
+                public String get(boolean tagalog, int book, int chapter, int verse) {
+                    return book == 58 && chapter == 4 && verse == 12 ? "Sapagka't ang salita ng Dios ay buhay, at mabisa, at matalas kay sa alin mang tabak na may dalawang talim, at bumabaon hanggang sa paghihiwalay ng kaluluwa at ng espiritu, at ng mga kasukasuan at ng utak sa buto, at madaling makakilala ng mga pagiisip at ng mga haka ng puso." : null;
+                }
+            };
+            Bible.newReading();
+            String mem = "\u201CSapagkat ang salita ng Diyos ay buhay, mabisa, at higit na matalas kaysa alin mang tabak na may dalawang talim, at tumatagos hanggang sa pinaghihiwalayan ng kaluluwa at espiritu, ng mga kasukasuan at ng utak sa buto, at may kakayahang kumilala ng mga pag-iisip, at mga hangarin ng puso\u201D (Hebreo 4:12).";
+            String once = Bible.withVerses(mem, true);
+            check("a memory verse quoted in full is not read again after its reference", !once.contains("bumabaon"), once);
+            Bible.newReading();
+            String cited = Bible.withVerses("Basahin ang Hebreo 4:12. Ano ang sinasabi nito?", true);
+            check("a reference with no quote before it still has its verse read", cited.contains("bumabaon"), cited);
+            Bible.newReading();
+            Bible.source = was;
+        }
+        // ". . ." is one pause inside a sentence: the sentence is not cut there.
+        {
+            List<TextPrep.Seg> el = TextPrep.prepare(Arrays.asList("Sinabi ni Schabowski, \u201CSa pagkakaalam ko, ito ay magkakabisa . . . kaagad, nang walang paliban.\u201D Sa loob ng ilang minuto, dumagsa ang mga tao."), true);
+            String firstPiece = el.isEmpty() ? "" : el.get(0).text;
+            check("\". . . kaagad\" stays in the same sentence", firstPiece.contains("kaagad"), firstPiece);
+        }
         check("hapon (afternoon) is not a foreigner", Persona.ofAccent("Dumating si Mia kaninang hapon.").isEmpty(), Persona.ofAccent("Dumating si Mia kaninang hapon."));
         check("isang Hapones is a foreigner", "us".equals(Persona.ofAccent("Si Kenji ay isang Hapones.")), Persona.ofAccent("Si Kenji ay isang Hapones."));
 

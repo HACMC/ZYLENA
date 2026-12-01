@@ -116,7 +116,9 @@ final class TextPrep {
     private static final Pattern JUNK = Pattern.compile("[\\p{So}\\p{Cs}\\p{Cn}\\p{Cf}•·●○◦▪■□▶►◀◄→←↑↓|~^*_#<>{}\\[\\]\\\\]+");
     private static final Pattern EMOTICON = Pattern.compile(
             "(?<![\\p{L}\\d])(?:<3+|</3|[:;=][-']?[)(DPp/\\\\|]+|[xX]D+|\\^[_.]*\\^|-_+-|T[_.]+T|>[_.]*<|[oO][_.]+[oO])(?![\\p{L}\\d])");
-    private static final Pattern SENTENCE_END = Pattern.compile("(?<=[.!?…])\\s+|\\n+");
+    // (Not before a small letter: "…kaagad, nang walang paliban" goes on, it is not a new sentence.)
+    private static final Pattern SENTENCE_END = Pattern.compile("(?<=[.!?…])\\s+(?!\\p{Ll})|\\n+");
+    private static final Pattern SPACED_DOTS = Pattern.compile("\\.(?:\\s?\\.){2,}");
     private static final Pattern REPEAT_PUNCT = Pattern.compile("([.!?,])\\1{2,}");
     private static final Pattern SPACES = Pattern.compile("[\\p{Z}\\t]+"); // also thin and no-break spaces
     /** A name's initial, "Ellen G. White": the full stop isn't a sentence end, so the voice shouldn't pause. */
@@ -1571,7 +1573,8 @@ final class TextPrep {
             // A kept verse is never cut into sentences or chunks: its spaces are hidden meanwhile.
             if (hasVerse) cleaned = hideVerseSpaces(cleaned);
             boolean bibleOpen = false; // inside a passage "Read verse text" put in (marked BIBLE_ON … BIBLE_OFF)
-            for (String sentence : SENTENCE_END.split(cleaned)) {
+            // ". . ." is one pause, not three full stops (it cut "magkakabisa . . . kaagad" in two pieces).
+            for (String sentence : SENTENCE_END.split(SPACED_DOTS.matcher(cleaned).replaceAll("\u2026"))) {
                 sentence = sentence.trim();
                 if (sentence.isEmpty() || sentence.chars().noneMatch(Character::isLetterOrDigit)) continue;
                 sentenceCount++;
