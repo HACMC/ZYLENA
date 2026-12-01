@@ -429,10 +429,17 @@ final class Speaker {
         return sb.toString();
     }
 
+    /**
+     * How long a piece given to the voice may be. Every paragraph is one piece (cut only past this, at the same sentence ends):
+     * the first piece used to be shorter, so a paragraph read first was cut in two and sounded different from the same paragraph
+     * read on from the one before (the voice shapes each piece as a whole).
+     */
+    static final int RUN_MAX = 900;
+
     /** The first paragraphs of what will be read next are translated ahead, so reading can start at once. */
     void warm(List<TextPrep.Seg> segs) {
         if (!Prefs.translate(ctx) || segs.isEmpty() || Prefs.testMode(ctx)) return;
-        List<TextPrep.Seg> runs = TextPrep.merge(segs, 350, 900, false, true);
+        List<TextPrep.Seg> runs = TextPrep.merge(segs, RUN_MAX, RUN_MAX, false, true);
         int i = 0;
         for (int n = 0; n < 2 && i < runs.size(); ) {
             TextPrep.Seg s = runs.get(i);
@@ -477,7 +484,7 @@ final class Speaker {
         nowInfo.clear();
         // One run per screen line, with a short breath between paragraphs. A whole paragraph goes to the voice
         // in one piece where it can: the voice waits a moment before each piece, which sounds wrong mid-paragraph.
-        List<TextPrep.Seg> runs = TextPrep.merge(segs, 350, 900, false, true);
+        List<TextPrep.Seg> runs = TextPrep.merge(segs, RUN_MAX, RUN_MAX, false, true);
         currentRuns = runs;
         castLogged = false;
         castLoggedFor.clear();
@@ -2484,7 +2491,7 @@ final class Speaker {
     void saveAudio(List<TextPrep.Seg> segs) {
         stop();
         if (segs.isEmpty()) return;
-        List<TextPrep.Seg> runs = TextPrep.merge(segs, 350, 350, false, true);
+        List<TextPrep.Seg> runs = TextPrep.merge(segs, RUN_MAX, RUN_MAX, false, true);
         toast("Saving the reading as an audio file\u2026");
         ensureTts(() -> {
             saveDir = new java.io.File(ctx.getCacheDir(), "save");
