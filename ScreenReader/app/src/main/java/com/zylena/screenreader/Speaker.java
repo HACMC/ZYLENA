@@ -1340,6 +1340,12 @@ final class Speaker {
             // The kind of text changes the pitch of characters only; the storyteller and the Bible voice keep the pitch set in Settings.
             p *= (Cast.isCode(Cast.voice(parts.get(k)[3])) ? 1f + (kind[0] - 1f) * strength : 1f) * (1f + (feel[0] - 1f) * strength);
             r *= (1f + (kind[1] - 1f) * strength) * (1f + (feel[1] - 1f) * strength);
+            // The storyteller and the Bible voice saying a plain sentence (no feeling, no question or exclamation): always at
+            // 0.95 of the speed and 0.97 of the pitch set in Settings, the way the owner liked it best.
+            if (!asHeard && !Cast.isCode(Cast.voice(parts.get(k)[3])) && t.isEmpty() && effCode.isEmpty() && fx == null) {
+                p = 0.97f;
+                r = 0.95f;
+            }
             // A story is read a little under full loudness, so that a shout can be louder than the rest.
             // How loud, from the user's volumes (Voices > Volume): each kind of voice has its own.
             final float mine = volumeOf(parts.get(k)[3]);
