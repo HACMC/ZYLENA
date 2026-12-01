@@ -1284,7 +1284,8 @@ final class Speaker {
             p = 1f + (p - 1f) * strength;
             r = 1f + (r - 1f) * strength;
             if (natural && !asHeard) {
-                p *= natP;
+                // (Not the pitch of the storyteller or the Bible voice: the owner wants them at exactly the pitch set in Settings.)
+                if (Cast.isCode(Cast.voice(parts.get(k)[3]))) p *= natP;
                 r *= natR;
                 // The storyteller (not a character) tells the story a touch slower.
                 if (s.story && !Cast.isCode(Cast.voice(parts.get(k)[3]))) r *= 0.97f;
@@ -1336,7 +1337,8 @@ final class Speaker {
                 float[] nf = Mood.forFeeling(s.narrFeel);
                 feel = new float[]{1f + (nf[0] - 1f) * 0.5f, 1f + (nf[1] - 1f) * 0.5f, 1f + (nf[2] - 1f) * 0.5f};
             }
-            p *= (1f + (kind[0] - 1f) * strength) * (1f + (feel[0] - 1f) * strength);
+            // The kind of text changes the pitch of characters only; the storyteller and the Bible voice keep the pitch set in Settings.
+            p *= (Cast.isCode(Cast.voice(parts.get(k)[3])) ? 1f + (kind[0] - 1f) * strength : 1f) * (1f + (feel[0] - 1f) * strength);
             r *= (1f + (kind[1] - 1f) * strength) * (1f + (feel[1] - 1f) * strength);
             // A story is read a little under full loudness, so that a shout can be louder than the rest.
             // How loud, from the user's volumes (Voices > Volume): each kind of voice has its own.
