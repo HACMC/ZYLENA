@@ -70,6 +70,20 @@ final class Translate {
 
     /** Who gave the last translation, for the log. */
     static volatile String lastBy = "";
+
+    /**
+     * The Tagalog a translation is written in. In a religious app (Sabbath School, EGW Writings) always formal, dignified
+     * Tagalog as in a printed book (ngunit, sapagka't, upang), whatever is chosen for other apps: a lesson or a book of
+     * Ellen White's is not read in everyday words or Taglish. Elsewhere, the style chosen in Settings.
+     */
+    static String style(Context c) {
+        return TextPrep.faithApp ? "formal" : Prefs.tagStyle(c);
+    }
+
+    /** Taglish, when chosen, is for story and chat apps; a religious app is translated into formal Tagalog. */
+    static boolean taglish(Context c) {
+        return Prefs.taglish(c) && !TextPrep.faithApp;
+    }
     private static volatile boolean listed;
     private static volatile long aiOffUntil;
 
@@ -84,7 +98,7 @@ final class Translate {
     /** context: the paragraph before this one (not translated), so the AI knows what the talk is about. */
     static void text(Context c, String text, String fromLang, String context, Done out0) {
         // A paragraph translated a moment ago (the page read again, or asked ahead for the next page) is not asked again.
-        final String saveAs0 = fromLang + "|" + Prefs.tagStyle(c) + "|" + text;
+        final String saveAs0 = fromLang + "|" + style(c) + "|" + text;
         String had;
         synchronized (saved) {
             had = saved.get(saveAs0);
@@ -108,7 +122,7 @@ final class Translate {
             classic(c, text, fromLang, out);
             return;
         }
-        final String saveAs = fromLang + "|" + Prefs.tagStyle(c) + "|" + text;
+        final String saveAs = fromLang + "|" + style(c) + "|" + text;
         String before;
         synchronized (saved) {
             before = saved.get(saveAs);
@@ -180,13 +194,13 @@ final class Translate {
         if (toFil) p.append("A Bible verse the text quotes is shown as a code like ZQ1X: keep each code exactly as written, ")
                 .append("in its place inside the same quotation marks. ");
         if (toFil) {
-            String style = Prefs.taglish(c) ? "taglish" : Prefs.tagStyle(c);
+            String style = taglish(c) ? "taglish" : style(c);
             p.append(style.equals("taglish") ? "Use Taglish the way Filipinos really mix Tagalog and English in conversation. "
                     : style.equals("casual") ? "Use casual Tagalog, the way friends talk (kasi, meron, yung), still respectful. "
                     : style.equals("modern") ? "Use modern everyday Tagalog; common English words may stay English. "
                     : style.equals("formal") ? "Use formal, dignified Tagalog, as in a printed book. "
                     : "Use everyday Tagalog anyone can follow; Spanish-rooted words people really use (pero, libro, problema) are welcome, deep or rare words are not. ");
-            if (!Prefs.taglish(c) && !Prefs.tagStyle(c).equals("modern")) {
+            if (!taglish(c) && !style(c).equals("modern")) {
                 p.append("Put every phrase into Tagalog: leave no English words or phrases untranslated, quoted phrases and book ")
                         .append("titles included (\"mysterious rapping\" is \"mahiwagang pagkatok\", \"Experience and Views\" is ")
                         .append("\"Karanasan at mga Pananaw\"). Only names of people and places stay as they are. ");
@@ -279,7 +293,7 @@ final class Translate {
         }
         if (model == null) throw lastError != null ? lastError : new java.io.IOException("every AI model is busy");
         // English left inside the Tagalog ("…ay shall see visions"): ask once more, naming it.
-        String left = got == null || !toFil || Prefs.taglish(c) || Prefs.tagStyle(c).equals("modern") ? null : leftover(text, got);
+        String left = got == null || !toFil || taglish(c) || style(c).equals("modern") ? null : leftover(text, got);
         if (left != null) {
             Logs.d(c, "translate: \"" + left + "\" was left in English, asking again");
             body.getJSONArray("contents").getJSONObject(0).getJSONArray("parts").getJSONObject(0)
@@ -469,7 +483,7 @@ final class Translate {
     private static void classic(Context c, String text, String fromLang, Done out) {
         text = original(text, fromLang);
         boolean toFil = !TextPrep.FIL.equals(fromLang);
-        final String style = Prefs.tagStyle(c);
+        final String style = style(c);
         if (toFil) text = sense(text);
         final boolean prophesy = toFil && java.util.regex.Pattern.compile("\\bprophes(?:y|ies|ied|ying)\\b", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(text).find();
         java.util.List<String> kept = new java.util.ArrayList<>();
@@ -493,7 +507,7 @@ final class Translate {
             sent = sb.toString();
         }
         if (toFil) {
-            if (Prefs.taglish(c)) {
+            if (taglish(c)) {
                 sent = protect(CAPS, sent, kept);
                 sent = protect(LOAN, sent, kept);
             } else if (style.equals("modern")) {

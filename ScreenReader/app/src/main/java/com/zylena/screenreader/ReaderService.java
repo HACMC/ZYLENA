@@ -3896,7 +3896,10 @@ public class ReaderService extends AccessibilityService {
         t.append("Now: ").append(doing).append('\n');
         String app = pkg == null || pkg.isEmpty() ? "" : appLabel(pkg);
         if (!app.isEmpty()) t.append("App: ").append(app).append(TextPrep.faithApp ? " (religious: only God, Jesus, the Spirit and Satan have voices)" : " (story: every character has a voice)").append('\n');
-        t.append("Translate: ").append(Prefs.translate(this) ? translateName().replace("Translate: ", "") : "off").append('\n');
+        t.append("Translate: ").append(Prefs.translate(this) ? translateName().replace("Translate: ", "") : "off");
+        // (In a religious app, Tagalog is always the formal kind, as in a printed book.)
+        if (Prefs.translate(this) && !"en".equals(Prefs.translateTo(this))) t.append(TextPrep.faithApp ? " (formal, religious app)" : " (" + Prefs.tagStyle(this) + ")");
+        t.append('\n');
         Speaker.Now n = sp.now;
         if (n != null && (sp.isSpeaking() || sp.isPaused())) {
             t.append('\n');
