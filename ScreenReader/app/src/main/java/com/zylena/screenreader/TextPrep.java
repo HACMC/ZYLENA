@@ -816,6 +816,36 @@ final class TextPrep {
         return sb.toString();
     }
 
+    private static final java.util.regex.Pattern REF_RUN = java.util.regex.Pattern.compile(
+            "^(?:(?:First|Second|Third|[1-3])\\s)?\\p{Lu}\\p{L}+(?:\\s(?:of\\s)?\\p{Lu}\\p{L}+)*\\s(?:chapters?\\s[\\p{L}\\d ,\u2013-]+|\\d{1,3})\\.?$"
+                    + "|^(?:Verses?|Talata)\\s[\\d ,\u2013-]+\\.?$");
+
+    /** A piece that is a Bible reference and nothing else ("Psalms chapter 48, verse 2.", "1 Chronicles 21"). */
+    static boolean refRun(Seg s) {
+        String t = unmark(s.text).trim();
+        return t.length() <= 120 && REF_RUN.matcher(t).matches();
+    }
+
+    private static final java.util.regex.Pattern SENTENCE_DONE = java.util.regex.Pattern.compile("[.!?\u2026][\"\u201D\u2019')\\]]*$");
+
+    /** The text before a reference stops in the middle of a sentence, or the text after it goes on with one. */
+    static boolean cutSentence(String before, String after) {
+        String a = unmark(before).trim(), b = unmark(after).trim();
+        if (a.isEmpty() || b.isEmpty()) return false;
+        if (a.matches("(?s).*[(\\[]\\s*\\.?$")) return true; // "…angel (." : the bracket the reference was in
+        if (b.matches("(?s)^[)\\],;:\u2014\u2013].*") || Character.isLowerCase(b.charAt(0))) return true;
+        return !SENTENCE_DONE.matcher(a).find();
+    }
+
+    /** The halves of a cut sentence joined again for a translator: the bracket the reference left and the stray stops taken off. */
+    static String joinCut(String a, String b) {
+        a = a.trim().replaceAll("\\s*[(\\[]\\s*\\.?$", "");
+        b = b.trim().replaceAll("^[)\\]]+\\s*", "");
+        if (b.isEmpty()) return a;
+        if (a.isEmpty()) return b;
+        return ".,;:\u2014\u2013".indexOf(b.charAt(0)) >= 0 ? a + b : a + " " + b;
+    }
+
     static String unmark(String t) {
         if (t == null) return null;
         StringBuilder sb = new StringBuilder(t.length());

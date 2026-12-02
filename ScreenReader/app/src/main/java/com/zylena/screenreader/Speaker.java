@@ -935,6 +935,25 @@ final class Speaker {
 
     /** The last run of the paragraph that starts at run i: a whole paragraph is translated in one go. */
     private int groupEnd(List<TextPrep.Seg> runs, int i) {
+        int j = lineEnd(runs, i), chars = 0;
+        for (int k = i; k <= j; k++) chars += runs.get(k).text.length() + 1;
+        // A sentence a reference link cuts in two ("…the destroying angel (" | 1 Chronicles 21 | ")—fitting symbol…", as the EGW
+        // app shows it) is translated whole: a translator given each half alone makes two broken sentences of it.
+        while (j + 2 < runs.size()) {
+            TextPrep.Seg r = runs.get(j + 1), b = runs.get(j + 2);
+            if (!TextPrep.refRun(r) || TextPrep.refRun(b) || r.translated || b.translated || !b.lang.equals(runs.get(i).lang) || b.heading || runs.get(j).heading
+                    || !TextPrep.cutSentence(runs.get(j).text, b.text)) break;
+            int e = lineEnd(runs, j + 2), more = 0;
+            for (int k = j + 1; k <= e; k++) more += runs.get(k).text.length() + 1;
+            if (chars + more > 2500) break;
+            chars += more;
+            j = e;
+        }
+        return j;
+    }
+
+    /** The pieces of one screen line, from i. */
+    private static int lineEnd(List<TextPrep.Seg> runs, int i) {
         TextPrep.Seg s = runs.get(i);
         int j = i, chars = s.text.length();
         while (j + 1 < runs.size()) {
@@ -947,6 +966,7 @@ final class Speaker {
         return j;
     }
 
+
     /** Starts translating the paragraph at runs i..last, unless that was started already. Main thread. */
     private Asked ask(List<TextPrep.Seg> runs, int gen, int i, int last) {
         if (askedGen != gen) {
@@ -958,10 +978,19 @@ final class Speaker {
         final Asked p = new Asked();
         asked.put(i, p);
         TextPrep.Seg s = runs.get(i);
-        StringBuilder all = new StringBuilder();
-        for (int k = i; k <= last; k++) all.append(k > i ? " " : "").append(runs.get(k).text);
+        String all = "";
+        boolean cut = false;
+        for (int k = i; k <= last; k++) {
+            TextPrep.Seg r = runs.get(k);
+            if (k > i && TextPrep.refRun(r)) { // (a reference inside a cut sentence is said as it is, between the halves)
+                cut = true;
+                continue;
+            }
+            all = k == i ? r.text : cut ? TextPrep.joinCut(all, r.text) : all + " " + r.text;
+            cut = false;
+        }
         // (The marks around Bible text are for the voice, not for a translator.)
-        final String source = TextPrep.unmark(all.toString());
+        final String source = TextPrep.unmark(all);
         // A quoted verse with its reference after it: the Tagalog Bible's own words, not a new translation.
         String ref = runs.get(last).ref;
         if (ref != null && s.lang.equals(TextPrep.EN)) {
@@ -1045,7 +1074,18 @@ final class Speaker {
             String out = p.out;
             if (out != null && !out.trim().isEmpty()) {
                 String to = Translate.other(s.lang);
-                List<String> parts = TextPrep.shareOut(out, last - i + 1);
+                // A reference between the halves of a cut sentence keeps its words (references are said in English
+                // anyway), in the voice of the language read; the translation is shared among the text around it.
+                List<Integer> textRuns = new ArrayList<>();
+                for (int k = i; k <= last; k++) {
+                    if (k > i && TextPrep.refRun(runs.get(k))) {
+                        TextPrep.Seg o = runs.get(k);
+                        runs.set(k, new TextPrep.Seg(o.text, to, o.line, o.lastLine, o.heading, true).like(o));
+                    } else textRuns.add(k);
+                }
+                List<String> shared = TextPrep.shareOut(out, textRuns.size());
+                List<String> parts = new ArrayList<>();
+                for (int k = i, q = 0; k <= last; k++) parts.add(textRuns.contains(k) ? shared.get(q++) : runs.get(k).text);
                 // The characters' voices follow the quoted parts in order. The translation is cut into runs at other
                 // places than the original was, so each run's place among the quoted parts is counted anew; and when
                 // the translation has more or fewer quoted parts, who says which is not known any more.
@@ -1055,6 +1095,7 @@ final class Speaker {
                 int from = s.castFrom;
                 boolean inQ = s.inQuote;
                 for (int k = i; k <= last; k++) {
+                    if (!textRuns.contains(k)) continue;
                     String part = parts.get(k - i);
                     TextPrep.Seg o = runs.get(k);
                     // Kept in the usual spelling (the log shows it so); respelled for the voice only when spoken.

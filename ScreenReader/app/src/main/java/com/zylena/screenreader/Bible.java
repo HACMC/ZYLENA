@@ -125,6 +125,8 @@ final class Bible {
     private static final Pattern CHAPTER_HEAD;
     private static final Pattern BOOK_CHAPTER;
     private static final Pattern BOOK_SAID;
+    /** "1 Chronicles 21", "2 Hari": the number is part of a book's name, not a verse number. */
+    private static final Pattern NUM_BOOK;
     private static final Pattern SPACED_DASH = Pattern.compile("\\s[-–—]+\\s");
 
     static {
@@ -152,6 +154,7 @@ final class Bible {
         // "Gawa 16:25–34, 1 Corinto 5:1–5" is Acts and then 1 Corinthians, not Acts 16:1.
         String spec = "\\d{1,3}(?:\\s?" + dash + "\\s?\\d{1,3}(?::\\d{1,3})?)?"
                 + "(?:\\s?,\\s?\\d{1,3}(?:\\s?" + dash + "\\s?\\d{1,3})?(?![\\d:])(?!\\.?\\s?(?:" + alt + ")(?![\\p{L}])))*";
+        NUM_BOOK = Pattern.compile("^(?:[1-3]|I{1,3})\\.?\\s?(?:" + alt + ")(?![\\p{L}])");
         CHAPTER_HEAD = Pattern.compile("^(?:[1-3]\\s)?(?:" + alt + ")\\.?\\s\\d{1,3}$");
         REF = Pattern.compile("(?<![\\p{L}\\d])(?:(?<n>[1-3]|III|II|I)\\.?\\s?)?(?<b>" + alt + ")\\.?\\s?(?<c>\\d{1,3})"
                 + "(?:\\s?" + dash + "\\s?(?<c2>\\d{1,3})(?![\\d:])|\\s?:\\s?(?<v>" + spec + "))(?![\\d:])");
@@ -628,7 +631,8 @@ final class Bible {
      * "verses 3 and 4"): the word stays, the numbers are said in English like the rest of a reference.
      */
     private static final Pattern BARE = Pattern.compile("(?<![\\p{L}])((?:mga\\s)?(?:talata(?:ng)?|bersikulo|kabanata(?:ng)?)|verses?|chapters?|vv?\\.|vss?\\.|kab\\.|tal\\.)"
-            + "\\s?(\\d{1,3}(?:(?:\\s?[-–—]\\s?|\\s(?:hanggang|to|at|and)\\s|,\\s?)\\d{1,3}(?![\\d:]))*)(?![\\d:])", Pattern.CASE_INSENSITIVE);
+            // (Not a book's own chapter title, "Kabanata 1—Ang Pagkawasak ng Jerusalem": that stays in the book's language.)
+            + "\\s?(\\d{1,3}(?:(?:\\s?[-–—]\\s?|\\s(?:hanggang|to|at|and)\\s|,\\s?)\\d{1,3}(?![\\d:]))*)(?![\\d:])(?!\\s*[–—]\\s*\\p{L})", Pattern.CASE_INSENSITIVE);
 
     private static String words(String s) {
         Matcher m = NUM.matcher(s);
@@ -801,7 +805,8 @@ final class Bible {
             // Numbers inside references ("; 2 Timoteo 3:15") are not verse numbers.
             String bare = REF.matcher(t).replaceAll(" \u00A4 ");
             Matcher m = LEAD.matcher(bare);
-            if (m.find()) {
+            // (A chapter cited alone, "1 Chronicles 21" as a link of its own in a book, is not verse 1.)
+            if (!NUM_BOOK.matcher(bare).find() && m.find()) {
                 nums.add(Integer.parseInt(m.group(1)));
                 leading++;
             }
@@ -847,7 +852,7 @@ final class Bible {
         String t = s.trim();
         if (STANDALONE.matcher(t).matches()) return "";
         Matcher m = LEAD.matcher(t);
-        if (m.find()) t = t.substring(m.end());
+        if (!NUM_BOOK.matcher(t).find() && m.find()) t = t.substring(m.end());
         return INLINE.matcher(t).replaceAll(" ").trim();
     }
 

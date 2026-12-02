@@ -710,6 +710,45 @@ public class TextTests {
             String d = day.isEmpty() ? "" : day.get(0).text;
             check("\"December 01\" is said \"December 1\"", d.contains("December 1") && !d.contains(" 01"), d);
         }
+        // EGW Writings (The Great Controversy, chapter 1): references are links of their own, one of them a chapter alone
+        // ("1 Chronicles 21"). It is a book, not a Bible chapter: its words are the storyteller's, and the "1" stays.
+        {
+            List<String> gc = Arrays.asList("Chapter 1\u2014The Destruction of Jerusalem",
+                    "\u201CIf thou hadst known, even thou, at least in this thy day, the things which belong unto thy peace!\u201D",
+                    "Luke 19:42-44", ".", "GC 17.1",
+                    "From the crest of Olivet, Jesus looked upon Jerusalem. Fair and peaceful was the scene spread out before Him.",
+                    "Genesis 22:9, 16-18",
+                    ". There the flames of the sacrifice ascending to heaven from the threshing floor of Ornan had turned aside the sword of the destroying angel (",
+                    "1 Chronicles 21",
+                    ")\u2014fitting symbol of the Saviour\u2019s sacrifice and mediation for guilty men.");
+            check("an EGW book page with a chapter cited alone is not a Bible chapter", !Bible.verseMode(gc), "verse mode");
+            boolean bv = TextPrep.bibleVoice;
+            TextPrep.bibleVoice = true;
+            String olivet = null, chron = null;
+            for (TextPrep.Seg sg : TextPrep.prepare(gc, true)) {
+                String t = TextPrep.unmark(sg.text);
+                if (t.contains("Olivet")) olivet = sg.who;
+                if (t.contains("Chronicles")) chron = t;
+            }
+            TextPrep.bibleVoice = bv;
+            check("EGW: the book's own words are the storyteller's, not the Bible voice's", "".equals(olivet), String.valueOf(olivet));
+            check("\"1 Chronicles 21\" keeps its 1", chron != null && chron.matches("(?s).*(?:1|First) Chronicles.*"), String.valueOf(chron));
+        }
+        // A sentence a reference link cuts in two is translated whole.
+        check("a reference alone is a reference piece", TextPrep.refRun(new TextPrep.Seg("Psalms chapter 48, verse 2.", "en", 0, 0))
+                && TextPrep.refRun(new TextPrep.Seg("1 Chronicles 21", "en", 0, 0)) && !TextPrep.refRun(new TextPrep.Seg("In full view were the buildings.", "en", 0, 0)), "");
+        check("\"…angel (\" | ref | \")\u2014fitting symbol…\" is one sentence cut in two",
+                TextPrep.cutSentence("the sword of the destroying angel (.", ")\u2014fitting symbol of the Saviour."), "");
+        check("two whole sentences around a reference are not joined",
+                !TextPrep.cutSentence("Jesus looked upon Jerusalem.", "In full view were the buildings of the temple."), "");
+        String joined = TextPrep.joinCut("the sword of the destroying angel (.", ")\u2014fitting symbol of the Saviour.");
+        check("the halves are joined without the bracket", joined.equals("the sword of the destroying angel\u2014fitting symbol of the Saviour."), joined);
+        {
+            String h = TextPrep.say("Kabanata 1\u2014Ang Pagkawasak ng Jerusalem.", TextPrep.FIL);
+            check("a book's chapter title stays in Tagalog (not \"Chapter one\")", h.startsWith("Kabanata 1"), h);
+            String said = TextPrep.say("Basahin ang kabanata 5 at talata 3.", TextPrep.FIL);
+            check("a chapter and verse pointed to are still said in English", said.contains("chapter five") && said.contains("verse three"), said);
+        }
         check("hapon (afternoon) is not a foreigner", Persona.ofAccent("Dumating si Mia kaninang hapon.").isEmpty(), Persona.ofAccent("Dumating si Mia kaninang hapon."));
         check("isang Hapones is a foreigner", "us".equals(Persona.ofAccent("Si Kenji ay isang Hapones.")), Persona.ofAccent("Si Kenji ay isang Hapones."));
 
