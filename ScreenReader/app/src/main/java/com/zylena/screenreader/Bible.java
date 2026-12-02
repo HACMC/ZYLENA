@@ -148,14 +148,27 @@ final class Bible {
         BOOK_CHAPTER = Pattern.compile("(?<![\\p{L}\\d])(?:(?<n>[1-3])\\s)?(?<b>" + fullAlt + ")\\s(?<c>\\d{1,3}(?:\\s(?:at|and|hanggang|to)\\s\\d{1,3})*)"
                 + "(?![\\d:]|\\s?[-–—]\\s?\\d|\\s?(?:%|percent|porsiyento))");
         String dash = "[-–—]";
+        // After a comma, a number is more verses of the same chapter ("Juan 3:16, 18"), unless a book's name follows it:
+        // "Gawa 16:25–34, 1 Corinto 5:1–5" is Acts and then 1 Corinthians, not Acts 16:1.
         String spec = "\\d{1,3}(?:\\s?" + dash + "\\s?\\d{1,3}(?::\\d{1,3})?)?"
-                + "(?:\\s?,\\s?\\d{1,3}(?:\\s?" + dash + "\\s?\\d{1,3})?(?![\\d:]))*";
+                + "(?:\\s?,\\s?\\d{1,3}(?:\\s?" + dash + "\\s?\\d{1,3})?(?![\\d:])(?!\\.?\\s?(?:" + alt + ")(?![\\p{L}])))*";
         CHAPTER_HEAD = Pattern.compile("^(?:[1-3]\\s)?(?:" + alt + ")\\.?\\s\\d{1,3}$");
         REF = Pattern.compile("(?<![\\p{L}\\d])(?:(?<n>[1-3]|III|II|I)\\.?\\s?)?(?<b>" + alt + ")\\.?\\s?(?<c>\\d{1,3})"
                 + "(?:\\s?" + dash + "\\s?(?<c2>\\d{1,3})(?![\\d:])|\\s?:\\s?(?<v>" + spec + "))(?![\\d:])");
     }
 
     private Bible() {
+    }
+
+    private static final Set<String> BOOK_WORDS = new HashSet<>();
+
+    /** A word of a Bible book's name, English or Tagalog ("Hebrews", "Corinto"). */
+    static synchronized boolean isBookWord(String w) {
+        if (BOOK_WORDS.isEmpty()) {
+            for (String b : ENGLISH) for (String x : b.split("\\s+")) BOOK_WORDS.add(x.toLowerCase(Locale.ROOT));
+            for (String b : TAGALOG) for (String x : b.split("[\\s-]+")) BOOK_WORDS.add(x.toLowerCase(Locale.ROOT));
+        }
+        return BOOK_WORDS.contains(w.toLowerCase(Locale.ROOT));
     }
 
     /** True if the text cites a Tagalog-named book (Juan 3:16), which means the reference is read in Tagalog. */
@@ -286,9 +299,19 @@ final class Bible {
                 BibleCast.Result bc = BibleCast.annotateVerses(both, '\u00AB', '\u00BB', true, before.size());
                 if (bc != null) words = bc.text;
             }
-            if (words != null && alreadyRead(verseKeys(book, Integer.parseInt(m.group("c")), v))) words = null;
+            String said = book == 0 ? "book not known" : v == null ? "a whole chapter, not read" : words == null ? "verses not found" : null;
+            if (words != null && alreadyRead(verseKeys(book, Integer.parseInt(m.group("c")), v))) {
+                words = null;
+                said = "read already, only named";
+            }
             // The page quotes the verse itself just before its reference (a memory verse): it is not read a second time.
-            if (words != null && quotedBefore(text.substring(0, m.start()), words)) words = null;
+            if (words != null && quotedBefore(text.substring(0, m.start()), words)) {
+                words = null;
+                said = "printed on the page just before, only named";
+            }
+            if (said == null) said = passageVerses(src, tl, book, Integer.parseInt(m.group("c")), v).size() + " verses read";
+            note("\"" + m.group().trim() + "\" = " + (book == 0 ? "?" : ORDER[book - 1].replaceAll("^(\\d)", "$1 ") + " " + m.group("c")
+                    + (v == null ? "" : ":" + v.replaceAll("\\s+", ""))) + ": " + said);
             String out = m.group();
             if (words != null) {
                 words = words.replaceAll("[\\s,;:]+$", "");
@@ -386,6 +409,13 @@ final class Bible {
         return sb.toString();
     }
 
+    /** For the log: each reference on the page just prepared, the passage it was taken as, and whether its verses were read. */
+    static final List<String> refNotes = java.util.Collections.synchronizedList(new ArrayList<>());
+
+    static void note(String n) {
+        if (refNotes.size() < 40) refNotes.add(n);
+    }
+
     /** A new reading begins (the button): every verse may be read once again. */
     static synchronized void newReading() {
         readVerses.clear();
@@ -393,6 +423,7 @@ final class Bible {
 
     /** The page about to be prepared. The same page prepared again (a rescan) keeps its verses. */
     static synchronized void page(java.util.List<String> lines) {
+        refNotes.clear();
         pageNow = new java.util.HashSet<>();
         for (String l : lines) if (!l.trim().isEmpty()) pageNow.add(l.trim().hashCode());
         readNow.clear();
@@ -546,12 +577,26 @@ final class Bible {
                     }
                     break;
                 }
-                sb.add(t);
+                sb.add(uncap(t));
                 count++;
                 v++;
             }
         }
         return sb;
+    }
+
+    private static final Pattern CAPS_WORD = Pattern.compile("(?<![\\p{L}])(\\p{Lu})(\\p{Lu}+)(?![\\p{L}])");
+
+    /**
+     * "AKO YAONG AKO NGA", "the LORD": a word in capitals is said as a word (a voice may spell "NGA" out letter by letter).
+     * The verse's words stay the same.
+     */
+    static String uncap(String verse) {
+        Matcher m = CAPS_WORD.matcher(verse);
+        StringBuffer sb = new StringBuffer();
+        while (m.find()) m.appendReplacement(sb, Matcher.quoteReplacement(m.group(1) + m.group(2).toLowerCase(Locale.ROOT)));
+        m.appendTail(sb);
+        return sb.toString();
     }
 
     static String expand(String text, boolean fil) {

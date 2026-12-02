@@ -768,6 +768,44 @@ final class TextPrep {
     }
 
     /** The text without the marks of Bible text, as it is said or translated. */
+    private static final Pattern CHECK_WORD = Pattern.compile("[\\p{L}][\\p{L}'’]*|[#*&/\\\\|<>@^~_=+\\[\\]{}]");
+    /** Spellings no Tagalog word has: the Tagalog voice is likely to say a foreign name wrong ("Schabowski"). */
+    /** Numbers and references the reader itself says in English ("chapter eight verse sixteen", "nineteen eighty-nine"). */
+    private static final Pattern SAID_NUMBER = Pattern.compile("[a-z]*teen|[a-z]*ty|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven"
+            + "|twelve|hundred|thousand|million|first|second|third|fourth|fifth|eighth|ninth|twelfth|chapters?|verses?|and|to");
+    private static final Pattern NOT_TAGALOG = Pattern.compile("(?i)sch|tz|ck|ph|gh|ee|oo|q|x|w(?=[bcdfghjklmnpqrstvxz])");
+
+    /**
+     * For the log, once a page: words the voice may well say wrong, so the owner knows what to listen for (and can fix with
+     * "Fix a word"): a word still in capitals (it may be spelled out), letters Tagalog and English don't use ("Günter"), a
+     * foreign spelling in a Tagalog paragraph, and a symbol left in the text. Checked on the words as they will be spoken,
+     * so the respellings and the owner's own fixes are counted in. "" when there is nothing.
+     */
+    static String wordsToCheck(List<Seg> segs) {
+        java.util.LinkedHashMap<String, String> found = new java.util.LinkedHashMap<>();
+        for (Seg sg : segs) {
+            boolean fil = FIL.equals(sg.lang);
+            String t = say(unmark(sg.text).replace('\u00AB', ' ').replace('\u00BB', ' '), sg.lang);
+            java.util.regex.Matcher m = CHECK_WORD.matcher(t);
+            while (m.find() && found.size() < 15) {
+                String w = m.group();
+                String low = w.toLowerCase(Locale.ROOT);
+                if (found.containsKey(w)) continue;
+                String why = null;
+                if (!Character.isLetter(w.charAt(0))) why = "a symbol";
+                else if (w.length() >= 2 && w.equals(w.toUpperCase(Locale.ROOT)) && !w.equals(low)) why = "in capitals";
+                else if (!low.matches("[a-zñ'’]+")) why = "letters the voice may not know";
+                else if (fil && w.length() >= 4 && NOT_TAGALOG.matcher(w).find() && !ENGLISH.contains(low) && !TAGALOG.contains(low)
+                        && !Bible.isBookWord(w) && !SAID_NUMBER.matcher(low).matches()) why = "not a Tagalog spelling";
+                if (why != null) found.put(w, why);
+            }
+        }
+        StringBuilder sb = new StringBuilder();
+        for (java.util.Map.Entry<String, String> e : found.entrySet())
+            sb.append(sb.length() > 0 ? ", " : "").append(e.getKey()).append(" (").append(e.getValue()).append(")");
+        return sb.toString();
+    }
+
     static String unmark(String t) {
         if (t == null) return null;
         StringBuilder sb = new StringBuilder(t.length());
@@ -1506,7 +1544,16 @@ final class TextPrep {
             // Bible voice reads it and the usual voice takes over again after it.
             if (bibleVoice && !verse) cleaned = markVerses(cleaned);
             List<String> verseCodes = new ArrayList<>();
-            if (readVerses && !verse) {
+            // A line that only lists references ("Exodo 4:10–16, Lucas 8:22–25, Juan 3:1–10, …", the week's reading) names them:
+            // each passage is read where the lesson asks for it ("Basahin ang Exodo 4:10–16"), not all of them here at once.
+            boolean refList = false;
+            if (readVerses && !verse && !inSentence) {
+                String flat = SPACES.matcher(Bible.normalize(cleaned)).replaceAll(" ").trim();
+                int[] share = Bible.refShare(flat);
+                refList = share[0] >= 2 && (REFS_LINE.matcher(ODD_HYPHEN.matcher(flat).replaceAll("-")).matches() || share[1] == 0); // ("Basahin ang …" is a sentence: read)
+                if (refList) Bible.note("a list of " + share[0] + " references: only named (" + (flat.length() > 60 ? flat.substring(0, 60) + "…" : flat) + ")");
+            }
+            if (readVerses && !verse && !refList) {
                 cleaned = Bible.takeCodes(Bible.withVerses(cleaned, Bible.hasTagalogBook(cleaned) || detect(cleaned).equals(FIL)), verseCodes);
             } else if (skipRefs) {
                 // A reference shown as its own link leaves "Apostol (" and "). Matapos" behind; tidy those ends.

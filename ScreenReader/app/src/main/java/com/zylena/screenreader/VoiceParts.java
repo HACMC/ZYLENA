@@ -77,9 +77,25 @@ final class VoiceParts {
         return out;
     }
 
+    /**
+     * The quotation mark or bracket a voice change left at a piece's ends ("” ( Hebrews chapter four verse twelve )." after a
+     * memory verse) is taken off, with a bracket left without its pair: said by itself it is only an odd pause.
+     */
+    static String tidy(String piece) {
+        String t = piece.trim().replaceAll("^(?:[\u201D\u00BB\")\\],;:.\\s]|['\u2019](?!\\p{L}))+", "");
+        int open = 0, close = 0;
+        for (char c : t.toCharArray()) {
+            if (c == '(') open++;
+            else if (c == ')') close++;
+        }
+        if (open != close || t.startsWith("(")) t = t.replaceAll("\\s*[()]\\s*", " ").replaceAll("\\s+([.,;:!?])", "$1").trim();
+        return t.isEmpty() ? piece.trim() : t;
+    }
+
     private static void addPart(List<String[]> out, String piece, TextPrep.Seg s, String who) {
         // Quotation marks and punctuation left alone around a verse aren't worth a piece of their own.
         if (who == null || !piece.chars().anyMatch(Character::isLetterOrDigit)) return;
+        piece = tidy(piece);
         // Two pieces for the same voice with only a mark between them are one.
         if (!out.isEmpty() && out.get(out.size() - 1)[2].equals(who)) {
             out.get(out.size() - 1)[0] += " " + piece.trim();

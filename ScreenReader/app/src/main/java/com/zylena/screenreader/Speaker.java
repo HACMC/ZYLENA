@@ -1497,6 +1497,8 @@ final class Speaker {
         float loud, rate, pitch;
         int run, part, gen;
         boolean last, pre, recorded, failed, reached, working, first;
+        /** When its turn came (everything before it said), and when its recording was done: for the pause check. */
+        long reachedAt, recordedAt;
         String text, id, rid, voice = "", why = "";
         Voice voiceObj;
         VoiceFx.Style fx;
@@ -1748,6 +1750,7 @@ final class Speaker {
     private void deepStarted(String rid) {
         DeepReq d = deepReqs.get(rid);
         if (d == null || d.pre) return;
+        if (d.reachedAt == 0) d.reachedAt = android.os.SystemClock.elapsedRealtime(); // its turn: the first engine records it now
         main.postDelayed(() -> {
             DeepReq x = deepReqs.get(rid);
             if (x == null) return;
@@ -1765,6 +1768,7 @@ final class Speaker {
             fail(d, why);
         } else {
             d.recorded = true;
+            d.recordedAt = android.os.SystemClock.elapsedRealtime();
             change(rid, d);
         }
         deepTry(rid);
@@ -1775,12 +1779,14 @@ final class Speaker {
         DeepReq d = deepReqs.get(rid);
         if (d == null) return;
         if (d.pre && !d.reached && !d.recorded) watch(d);
+        if (d.reachedAt == 0) d.reachedAt = android.os.SystemClock.elapsedRealtime();
         d.reached = true;
         if (!d.pre) { // the first engine made the recording itself: this is its end
             if (error) {
                 fail(d, why);
             } else {
                 d.recorded = true;
+                d.recordedAt = android.os.SystemClock.elapsedRealtime();
                 change(rid, d);
             }
         }
@@ -1862,12 +1868,30 @@ final class Speaker {
             d.f.delete();
             return;
         }
+        pauseCheck(d);
         if (d.failed) {
             d.f.delete();
             deepPlainly(d);
         } else {
             playDeep(d);
         }
+    }
+
+    /**
+     * The pause check: the silence while a voice with an effect (God, Jesus, a character) was not ready when its turn came,
+     * and why. Only a wait that can be heard (over 1.5 s) is noted.
+     */
+    private void pauseCheck(DeepReq d) {
+        if (d.reachedAt == 0) return;
+        long now = android.os.SystemClock.elapsedRealtime(), wait = now - d.reachedAt;
+        if (wait < 1500) return;
+        String why = d.failed ? "its recording failed (" + (d.why.isEmpty() ? "no reason given" : d.why) + "), so it is read the ordinary way"
+                : !d.pre ? "it is recorded only when its turn comes (the second voice engine was not used)"
+                : d.recordedAt == 0 || d.recordedAt > d.reachedAt + 300
+                ? "it was still being recorded ahead (" + (d.recordedAt == 0 ? "?" : String.format(Locale.US, "%.1f s more", (d.recordedAt - d.reachedAt) / 1000f)) + ")"
+                : "it was still being changed into its voice";
+        String t = d.text.length() > 40 ? d.text.substring(0, 40) + "\u2026" : d.text;
+        Logs.d(ctx, String.format(Locale.US, "pause check: %.1f s of silence before \"%s\" (%s): %s", wait / 1000f, t, d.fx.name, why));
     }
 
     /**

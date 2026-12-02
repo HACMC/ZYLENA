@@ -421,6 +421,13 @@ public class ReaderService extends AccessibilityService {
         if (!TextPrep.lastCast.isEmpty()) Logs.d(this, "story characters: " + TextPrep.lastCast);
         if (!TextPrep.lastBibleCast.isEmpty()) Logs.d(this, "Bible speakers: " + TextPrep.lastBibleCast);
         if (!TextPrep.lastRefLine.isEmpty()) Logs.d(this, "a line with Bible references that is read: " + TextPrep.lastRefLine);
+        // Checks, so the log shows what went wrong without listening for it: what each reference was taken as, and the
+        // words the voice may say wrong.
+        synchronized (Bible.refNotes) {
+            for (String n : Bible.refNotes) Logs.d(this, "reference check: " + n);
+        }
+        String check = TextPrep.wordsToCheck(out);
+        if (!check.isEmpty()) Logs.d(this, "words to listen for: " + check);
         return out;
     }
 

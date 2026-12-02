@@ -660,6 +660,49 @@ public class TextTests {
             String firstPiece = el.isEmpty() ? "" : el.get(0).text;
             check("\". . . kaagad\" stays in the same sentence", firstPiece.contains("kaagad"), firstPiece);
         }
+        // "Gawa 16:25–34, 1 Corinto 5:1–5": the "1" is 1 Corinthians, not Acts 16:1. A line that only lists references names
+        // them; the verses are read where the lesson says "Basahin ang …".
+        {
+            Bible.Verses was = Bible.source;
+            boolean rv = TextPrep.bibleVoice;
+            Bible.source = new Bible.Verses() {
+                @Override
+                public String get(boolean tagalog, int book, int chapter, int verse) {
+                    if (book == 44 && chapter == 16 && verse == 1) return "At siya'y naparoon din naman sa Derbe at sa Listra.";
+                    if (book == 44 && chapter == 16 && verse == 25) return "Datapuwa't nang maghahatinggabi na si Pablo at si Silas ay nagsisipanalangin.";
+                    if (book == 46 && chapter == 5 && verse == 1) return "Karaniwang nababalita na sa inyo'y may pakikiapid.";
+                    if (book == 2 && chapter == 3 && verse == 14) return "At sinabi ng Dios kay Moises, AKO YAONG AKO NGA.";
+                    if (book == 2 && chapter == 4 && verse == 10) return "At sinabi ni Moises sa Panginoon, Oh Panginoon, ako'y hindi marikit mangusap.";
+                    return null;
+                }
+            };
+            Bible.newReading();
+            String two = Bible.withVerses("Basahin ang Gawa 16:25, 1 Corinto 5:1.", true);
+            check("\"Gawa 16:25, 1 Corinto 5:1\" reads 1 Corinthians, not Acts 16:1", two.contains("pakikiapid") && !two.contains("Derbe"), two);
+            Bible.newReading();
+            String caps = Bible.withVerses("Basahin ang Exodo 3:14.", true);
+            check("a verse in capitals is said as words", caps.contains("Ako Yaong Ako Nga") && !caps.contains("NGA"), caps);
+            Bible.newReading();
+            TextPrep.bibleVoice = false;
+            List<TextPrep.Seg> week = TextPrep.prepare(Arrays.asList("Exodo 4:10\u201316, Gawa 16:25, 1 Corinto 5:1", "Basahin ang Exodo 4:10. Ano ang matututunan natin?"), true, false, true);
+            StringBuilder all = new StringBuilder();
+            for (TextPrep.Seg sg : week) all.append(sg.text).append(" | ");
+            String w = all.toString();
+            int first = w.indexOf("marikit");
+            check("the week's list only names its references", !w.contains("pakikiapid") && first >= 0 && w.indexOf("marikit", first + 1) < 0, w);
+            check("\"Basahin ang Exodo 4:10\" after the list still reads the verse", first > w.indexOf("Basahin"), w);
+            Bible.newReading();
+            TextPrep.bibleVoice = rv;
+            Bible.source = was;
+        }
+        check("a closing quote and brackets left before a reference are taken off",
+                "Hebrews chapter four verse twelve.".equals(VoiceParts.tidy("\u201D ( Hebrews chapter four verse twelve ).")),
+                VoiceParts.tidy("\u201D ( Hebrews chapter four verse twelve )."));
+        check("'di keeps its mark at a piece's start", VoiceParts.tidy("'di ba?").equals("'di ba?"), VoiceParts.tidy("'di ba?"));
+        {
+            String chk = TextPrep.wordsToCheck(TextPrep.prepare(Arrays.asList("Noong Nobyembre 9, 1989, ang pahayag ni G\u00FCnter Schabowski ay nagdulot ng malaking pagbabago sa buong bansa at sa mga tao."), true));
+            check("words to listen for: a foreign name in a Tagalog paragraph", chk.contains("G\u00FCnter") && chk.contains("Schabowski") && !chk.contains("Nobyembre") && !chk.contains("nineteen"), chk);
+        }
         check("hapon (afternoon) is not a foreigner", Persona.ofAccent("Dumating si Mia kaninang hapon.").isEmpty(), Persona.ofAccent("Dumating si Mia kaninang hapon."));
         check("isang Hapones is a foreigner", "us".equals(Persona.ofAccent("Si Kenji ay isang Hapones.")), Persona.ofAccent("Si Kenji ay isang Hapones."));
 
