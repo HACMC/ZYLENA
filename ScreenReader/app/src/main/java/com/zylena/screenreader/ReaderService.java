@@ -3662,6 +3662,16 @@ public class ReaderService extends AccessibilityService {
 
     private void showFaultCard() {
         hideFaultCard();
+        // While "What's playing" is open (the owner is checking how it reads), the question is asked on that card.
+        if (nowCard != null && nowFaultBox != null) {
+            nowFaultBox.removeAllViews();
+            TextView q = Theme.body(this, "\u2691  Saved. What was wrong?", Theme.GOLD_LIGHT, 13);
+            q.setTypeface(Theme.sansBold(this));
+            nowFaultBox.addView(q);
+            addFaultChips(nowFaultBox);
+            main.postDelayed(hideFault, 15000);
+            return;
+        }
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         GradientDrawable bg = new GradientDrawable();
@@ -3674,29 +3684,7 @@ public class ReaderService extends AccessibilityService {
         TextView title = Theme.body(this, "\u2691  Saved. What was wrong?", Theme.GOLD_LIGHT, 14);
         title.setTypeface(Theme.sansBold(this));
         card.addView(title);
-        String[][] what = {{"A word", "word"}, {"The voice", "voice"}, {"A long pause", "pause"}, {"Wrong part read", "part"},
-                {"Type a note\u2026", "note"}, {"Done", "done"}};
-        LinearLayout row = null;
-        for (int k = 0; k < what.length; k++) {
-            if (k % 2 == 0) {
-                row = new LinearLayout(this);
-                row.setOrientation(LinearLayout.HORIZONTAL);
-                card.addView(row, Theme.spaced(this, 8));
-            }
-            final String id = what[k][1], label = what[k][0];
-            TextView chip = Theme.body(this, label, Theme.INK, 14);
-            chip.setGravity(Gravity.CENTER);
-            chip.setPadding(p, p * 2 / 3, p, p * 2 / 3);
-            GradientDrawable cb = new GradientDrawable();
-            cb.setCornerRadius(Theme.dp(this, 12));
-            cb.setColor(id.equals("done") ? 0x00000000 : Theme.WINE);
-            cb.setStroke(Theme.dp(this, 1), Theme.LINE_STRONG);
-            chip.setBackground(cb);
-            chip.setOnClickListener(v -> faultChosen(id, label));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            if (k % 2 == 0) lp.setMarginEnd(Theme.dp(this, 8));
-            row.addView(chip, lp);
-        }
+        addFaultChips(card);
         DisplayMetrics dm = getResources().getDisplayMetrics();
         WindowManager.LayoutParams lp = new WindowManager.LayoutParams((int) (dm.widthPixels * 0.86f), WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
@@ -3714,6 +3702,44 @@ public class ReaderService extends AccessibilityService {
         }
         // Not answered: it goes away by itself, and the fault stays saved.
         main.postDelayed(hideFault, 10000);
+    }
+
+    /** The answers to "What was wrong?", two to a row. */
+    private void addFaultChips(LinearLayout card) {
+        int p = Theme.dp(this, 12);
+        String[][] what = {{"A word", "word"}, {"The voice", "voice"}, {"A long pause", "pause"}, {"Wrong part read", "part"},
+                {"Type a note\u2026", "note"}, {"Done", "done"}};
+        LinearLayout row = null;
+        for (int k = 0; k < what.length; k++) {
+            if (k % 2 == 0) {
+                row = new LinearLayout(this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                card.addView(row, Theme.spaced(this, 8));
+            }
+            final String id = what[k][1], label = what[k][0];
+            row.addView(faultChip(label, id.equals("done"), v -> faultChosen(id, label)), chipLp(k % 2 == 0));
+        }
+    }
+
+    private TextView faultChip(String label, boolean plain, View.OnClickListener tap) {
+        int p = Theme.dp(this, 12);
+        TextView chip = Theme.body(this, label, Theme.INK, 14);
+        chip.setGravity(Gravity.CENTER);
+        chip.setPadding(p, p * 2 / 3, p, p * 2 / 3);
+        GradientDrawable cb = new GradientDrawable();
+        cb.setCornerRadius(Theme.dp(this, 12));
+        cb.setColor(plain ? 0x00000000 : Theme.WINE);
+        cb.setStroke(Theme.dp(this, 1), Theme.LINE_STRONG);
+        chip.setBackground(cb);
+        chip.setContentDescription(label);
+        chip.setOnClickListener(tap);
+        return chip;
+    }
+
+    private LinearLayout.LayoutParams chipLp(boolean gapAfter) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        if (gapAfter) lp.setMarginEnd(Theme.dp(this, 8));
+        return lp;
     }
 
     private void faultChosen(String id, String label) {
@@ -3736,12 +3762,30 @@ public class ReaderService extends AccessibilityService {
 
     private void hideFaultCard() {
         main.removeCallbacks(hideFault);
+        // On "What's playing": back to its button.
+        if (nowFaultBox != null) faultButton();
         if (faultCard == null) return;
         try {
             wm.removeView(faultCard);
         } catch (Exception ignored) {
         }
         faultCard = null;
+    }
+
+    /** Where "What's playing" asks what was wrong; between times it holds the "That was wrong" button and the count. */
+    private LinearLayout nowFaultBox;
+
+    private void faultButton() {
+        if (nowFaultBox == null) return;
+        nowFaultBox.removeAllViews();
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.addView(faultChip("\u2691  That was wrong", false, v -> markWrong()), chipLp(true));
+        int n = Faults.count(this);
+        TextView count = Theme.body(this, n == 0 ? "No faults saved" : n == 1 ? "1 fault saved" : n + " faults saved", Theme.MUTED, 12);
+        row.addView(count, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        nowFaultBox.addView(row);
     }
 
     private void toggleNowCard() {
@@ -3775,6 +3819,11 @@ public class ReaderService extends AccessibilityService {
         nowText.setLineSpacing(0, 1.15f);
         nowText.setPadding(0, Theme.dp(this, 4), Theme.dp(this, 6), 0);
         card.addView(nowText);
+        // Open means the owner is checking how it reads: "That was wrong" is right here.
+        nowFaultBox = new LinearLayout(this);
+        nowFaultBox.setOrientation(LinearLayout.VERTICAL);
+        card.addView(nowFaultBox, Theme.spaced(this, 10));
+        faultButton();
         TextView hint = Theme.body(this, "Drag the title to move it. Hold the card to copy what it says.", Theme.MUTED, 11);
         hint.setPadding(0, Theme.dp(this, 6), 0, 0);
         card.addView(hint);
@@ -3827,6 +3876,7 @@ public class ReaderService extends AccessibilityService {
     private void hideNowCard() {
         main.removeCallbacks(nowTick);
         Speaker.get(this).nowChanged = null;
+        nowFaultBox = null;
         if (nowCard == null) return;
         try {
             wm.removeView(nowCard);
