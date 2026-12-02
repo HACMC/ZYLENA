@@ -703,6 +703,13 @@ public class TextTests {
             String chk = TextPrep.wordsToCheck(TextPrep.prepare(Arrays.asList("Noong Nobyembre 9, 1989, ang pahayag ni G\u00FCnter Schabowski ay nagdulot ng malaking pagbabago sa buong bansa at sa mga tao."), true));
             check("words to listen for: a foreign name in a Tagalog paragraph", chk.contains("G\u00FCnter") && chk.contains("Schabowski") && !chk.contains("Nobyembre") && !chk.contains("nineteen"), chk);
         }
+        {
+            String ok = TextPrep.wordsToCheck(TextPrep.prepare(Arrays.asList("Ang awtoridad ng Panginoong Jesus ay naroon sa kalooban ng mga nagkaroon ng kapighatian sa Antioquia at magpatotoo sa paghahanda."), true));
+            check("words to listen for: ordinary Tagalog words are not listed", ok.isEmpty(), ok);
+            List<TextPrep.Seg> day = TextPrep.prepare(Arrays.asList("TUESDAY, DECEMBER 01"), true);
+            String d = day.isEmpty() ? "" : day.get(0).text;
+            check("\"December 01\" is said \"December 1\"", d.contains("December 1") && !d.contains(" 01"), d);
+        }
         check("hapon (afternoon) is not a foreigner", Persona.ofAccent("Dumating si Mia kaninang hapon.").isEmpty(), Persona.ofAccent("Dumating si Mia kaninang hapon."));
         check("isang Hapones is a foreigner", "us".equals(Persona.ofAccent("Si Kenji ay isang Hapones.")), Persona.ofAccent("Si Kenji ay isang Hapones."));
 

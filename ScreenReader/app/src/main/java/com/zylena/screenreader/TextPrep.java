@@ -444,6 +444,10 @@ final class TextPrep {
     }
 
     /** "SABBATH" becomes "Sabbath" so a voice says the word instead of spelling it; short acronyms stay. */
+    /** "December 01" is said "December one", not "December zero one". */
+    private static final Pattern DAY_ZERO = Pattern.compile("(?i)\\b(January|February|March|April|May|June|July|August|September|October|November|December"
+            + "|Enero|Pebrero|Marso|Abril|Mayo|Hunyo|Hulyo|Agosto|Setyembre|Oktubre|Nobyembre|Disyembre)\\.?\\s+0(\\d)\\b");
+
     private static String unshout(String s) {
         java.util.regex.Matcher m = SHOUT.matcher(s);
         StringBuffer sb = new StringBuffer();
@@ -771,9 +775,13 @@ final class TextPrep {
     private static final Pattern CHECK_WORD = Pattern.compile("[\\p{L}][\\p{L}'’]*|[#*&/\\\\|<>@^~_=+\\[\\]{}]");
     /** Spellings no Tagalog word has: the Tagalog voice is likely to say a foreign name wrong ("Schabowski"). */
     /** Numbers and references the reader itself says in English ("chapter eight verse sixteen", "nineteen eighty-nine"). */
+    /** Words listed already since the app started: not listed again on the next pages. */
+    static final Set<String> checked = java.util.Collections.synchronizedSet(new HashSet<>());
+    private static final Pattern BIBLE_TEXT = Pattern.compile("[\\u000E\\u0011][^\\u000F\\u0012]*[\\u000F\\u0012]");
+
     private static final Pattern SAID_NUMBER = Pattern.compile("[a-z]*teen|[a-z]*ty|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven"
             + "|twelve|hundred|thousand|million|first|second|third|fourth|fifth|eighth|ninth|twelfth|chapters?|verses?|and|to");
-    private static final Pattern NOT_TAGALOG = Pattern.compile("(?i)sch|tz|ck|ph|gh|ee|oo|q|x|w(?=[bcdfghjklmnpqrstvxz])");
+    private static final Pattern NOT_TAGALOG = Pattern.compile("(?i)sch|tz|ck|th|ee|q(?!ui)|x|[äöüßéèêëçø]");
 
     /**
      * For the log, once a page: words the voice may well say wrong, so the owner knows what to listen for (and can fix with
@@ -785,12 +793,13 @@ final class TextPrep {
         java.util.LinkedHashMap<String, String> found = new java.util.LinkedHashMap<>();
         for (Seg sg : segs) {
             boolean fil = FIL.equals(sg.lang);
-            String t = say(unmark(sg.text).replace('\u00AB', ' ').replace('\u00BB', ' '), sg.lang);
+            // The Bible's own words are left out: its old spellings of names ("Ephraim", "Josaphat") would be listed on every page.
+            String t = say(unmark(BIBLE_TEXT.matcher(sg.text).replaceAll(" ")).replace('\u00AB', ' ').replace('\u00BB', ' '), sg.lang);
             java.util.regex.Matcher m = CHECK_WORD.matcher(t);
             while (m.find() && found.size() < 15) {
                 String w = m.group();
                 String low = w.toLowerCase(Locale.ROOT);
-                if (found.containsKey(w)) continue;
+                if (found.containsKey(w) || checked.contains(low)) continue;
                 String why = null;
                 if (!Character.isLetter(w.charAt(0))) why = "a symbol";
                 else if (w.length() >= 2 && w.equals(w.toUpperCase(Locale.ROOT)) && !w.equals(low)) why = "in capitals";
@@ -801,6 +810,7 @@ final class TextPrep {
             }
         }
         StringBuilder sb = new StringBuilder();
+        for (String w : found.keySet()) checked.add(w.toLowerCase(Locale.ROOT)); // each word is listed once a reading
         for (java.util.Map.Entry<String, String> e : found.entrySet())
             sb.append(sb.length() > 0 ? ", " : "").append(e.getKey()).append(" (").append(e.getValue()).append(")");
         return sb.toString();
@@ -908,7 +918,7 @@ final class TextPrep {
         s = JUNK.matcher(s).replaceAll(" ");
         s = REPEAT_PUNCT.matcher(s).replaceAll("$1");
         s = s.replace(" & ", " and ");
-        s = sayInFull(unshout(s));
+        s = DAY_ZERO.matcher(sayInFull(unshout(s))).replaceAll("$1 $2");
         s = INITIAL.matcher(s).replaceAll("$1 ");
         return SPACES.matcher(s).replaceAll(" ").trim();
     }
