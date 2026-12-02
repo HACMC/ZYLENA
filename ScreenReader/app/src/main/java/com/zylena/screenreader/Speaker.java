@@ -60,7 +60,20 @@ final class Speaker {
         String who = "", voice = "", effect = "", feeling = "", tone = "", kind = "", levels = "";
         /** The short label shown at the top of the screen: "Narrator speaking", "Jesus speaking". */
         String badge = "";
+        /** The words this part says, as given to the voice (for "That was wrong"). */
+        String text = "";
         int run, total;
+    }
+
+    /** The last parts said, newest last: what "That was wrong" saves with the fault. */
+    private final java.util.ArrayDeque<Now> recent = new java.util.ArrayDeque<>();
+
+    /** The part being said and the one before it (the mistake may have been just before the tap), oldest first. */
+    java.util.List<Now> recentParts() {
+        synchronized (recent) {
+            java.util.List<Now> all = new java.util.ArrayList<>(recent);
+            return all.subList(Math.max(0, all.size() - 2), all.size());
+        }
     }
 
     /** The part being said now; null before anything was said. */
@@ -275,6 +288,10 @@ final class Speaker {
         if (n != null) {
             n.total = runs.size();
             now = n;
+            synchronized (recent) {
+                if (recent.peekLast() != n) recent.addLast(n);
+                while (recent.size() > 3) recent.removeFirst();
+            }
             Runnable l = nowChanged;
             if (l != null) main.post(l);
             Runnable w = whoChanged;
@@ -821,6 +838,7 @@ final class Speaker {
                     private void ttsFailed(String id, String why) {
                         Logs.d(ctx, "TTS error on " + id + (why.isEmpty() ? "" : ": " + why));
                         if (id == null) return;
+                        if (!id.startsWith("save:") && !id.startsWith("deep:")) Faults.add(ctx, false, "the phone's voice failed", (why.isEmpty() ? "no reason given" : why) + " (part " + id + ")");
                         if (id.startsWith("deep:")) {
                             main.post(() -> deepMarker(id, true, why));
                             return;
@@ -1373,7 +1391,9 @@ final class Speaker {
             partsDone += plen;
             final float fr = rateFor(lang) * r, fp = pitch * p, fl = loud;
             // For the "What's playing" card: this part, in plain words.
-            nowInfo.put(gen + ":" + i + ":" + k, describe(lang, who, lastSet, fx, asHeard ? "" : effCode, asHeard, divineLine, loud, fr, fp, i, s, t, tone));
+            Now described = describe(lang, who, lastSet, fx, asHeard ? "" : effCode, asHeard, divineLine, loud, fr, fp, i, s, t, tone);
+            described.text = say;
+            nowInfo.put(gen + ":" + i + ":" + k, described);
             final android.os.Bundle fhow = how;
             // A breath when another voice takes over, if the user wants one.
             final boolean breath = change > 0 && k > 0 && !Cast.voice(who).equals(Cast.voice(parts.get(k - 1)[3]));
@@ -1891,7 +1911,9 @@ final class Speaker {
                 ? "it was still being recorded ahead (" + (d.recordedAt == 0 ? "?" : String.format(Locale.US, "%.1f s more", (d.recordedAt - d.reachedAt) / 1000f)) + ")"
                 : "it was still being changed into its voice";
         String t = d.text.length() > 40 ? d.text.substring(0, 40) + "\u2026" : d.text;
-        Logs.d(ctx, String.format(Locale.US, "pause check: %.1f s of silence before \"%s\" (%s): %s", wait / 1000f, t, d.fx.name, why));
+        String msg = String.format(Locale.US, "%.1f s of silence before \"%s\" (%s): %s", wait / 1000f, t, d.fx.name, why);
+        Logs.d(ctx, "pause check: " + msg);
+        if (wait >= 3000) Faults.add(ctx, false, "a long pause", msg);
     }
 
     /**
@@ -1908,6 +1930,8 @@ final class Speaker {
         }
         Logs.d(ctx, "voice fx: the sound could not be made, reading it the ordinary way" + (d.why.isEmpty() ? "" : " (" + d.why + ")")
                 + (d.voice.isEmpty() ? "" : ", voice " + d.voice) + ", " + words.length() + " letters");
+        Faults.add(ctx, false, "a voice effect failed (" + d.fx.name + "), read in the ordinary voice instead",
+                (d.why.isEmpty() ? "" : "why: " + d.why + "\n") + "words: " + (words.length() > 200 ? words.substring(0, 200) + "\u2026" : words));
         // (What was queued meanwhile may have given the first engine another voice.)
         if (d.voiceObj != null) {
             tts.setVoice(d.voiceObj);

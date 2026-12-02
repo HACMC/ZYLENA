@@ -60,6 +60,15 @@
             android:theme="@android:style/Theme.DeviceDefault.Dialog.NoActionBar"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- "That was wrong", then "Type a note": a small box over the app being read. -->
+        <activity
+            android:name=".FaultNoteActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.DeviceDefault.Dialog.NoActionBar"
+            android:windowSoftInputMode="adjustResize|stateVisible" />
+
         <!-- The tile opens this invisible screen so the panel closes, then the service reads what is behind it. -->
         <activity
             android:name=".ReadNowActivity"

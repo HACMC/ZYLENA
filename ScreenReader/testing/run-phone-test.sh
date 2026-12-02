@@ -217,6 +217,39 @@ read_from_here() {
   return 0
 }
 if ! read_from_here; then RESULT=1; fi
+
+# "That was wrong" while reading: the sentence being said is saved on the fault list.
+that_was_wrong() {
+  local WR n w
+  adb logcat -c
+  adb logcat -v epoch ZYLENA:I '*:S' > "$OUT/wrong.txt" &
+  local WL=$!
+  for n in 0 1 2; do
+    adb shell input swipe "$BX" "$BY" "$BX" "$BY" 900
+    for ((w = 0; w < 8; w++)); do
+      sleep 1
+      WR=$(grep -o "TEST fan wrong at [0-9]*,[0-9]*" "$OUT/wrong.txt" | tail -1 | awk '{print $5}')
+      [ -n "$WR" ] && break 2
+    done
+  done
+  if [ -z "$WR" ]; then
+    kill $WL
+    echo "that was wrong: FAIL (the menu with That was wrong never opened)"
+    return 1
+  fi
+  adb shell input tap "${WR%,*}" "${WR#*,}"
+  sleep 2
+  shot wrong-card
+  kill $WL
+  grep "fault" "$OUT/wrong.txt" | sed 's/^/  /'
+  if ! grep -q "fault marked: that was wrong" "$OUT/wrong.txt"; then
+    echo "that was wrong: FAIL (no fault was saved)"
+    return 1
+  fi
+  echo "that was wrong: PASS"
+  return 0
+}
+if ! that_was_wrong; then RESULT=1; fi
 adb shell input tap "$BX" "$BY" # stop
 sleep 2
 

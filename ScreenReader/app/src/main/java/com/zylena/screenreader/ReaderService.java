@@ -424,7 +424,11 @@ public class ReaderService extends AccessibilityService {
         // Checks, so the log shows what went wrong without listening for it: what each reference was taken as, and the
         // words the voice may say wrong.
         synchronized (Bible.refNotes) {
-            for (String n : Bible.refNotes) Logs.d(this, "reference check: " + n);
+            for (String n : Bible.refNotes) {
+                Logs.d(this, "reference check: " + n);
+                // A reference whose verses could not be read goes on the fault list too.
+                if (n.endsWith("book not known") || n.endsWith("verses not found")) Faults.add(this, false, "a Bible reference was not read", n);
+            }
         }
         String check = TextPrep.wordsToCheck(out);
         if (!check.isEmpty()) Logs.d(this, "words to listen for: " + check);
@@ -3604,9 +3608,7 @@ public class ReaderService extends AccessibilityService {
                 fixWord();
                 break;
             case "wrong":
-                // Everything the reader decided for what is being said goes into the log, so it can be found and fixed.
-                Logs.d(this, "MARK sounded wrong: " + sp.describeCurrent());
-                android.widget.Toast.makeText(this, "Marked in the log. Send the log when you are done listening.", android.widget.Toast.LENGTH_SHORT).show();
+                markWrong();
                 break;
         }
     }
@@ -3628,6 +3630,120 @@ public class ReaderService extends AccessibilityService {
     };
 
     @SuppressLint("ClickableViewAccessibility")
+    // ---- "That was wrong": the fault list ----
+
+    private View faultCard;
+    private final Runnable hideFault = this::hideFaultCard;
+
+    /**
+     * The owner heard something wrong: the sentence being said and the one before it are saved on the fault list at once,
+     * with who said them, in which voice and how. A small card then asks what was wrong (one tap, or skip it: it goes away
+     * by itself). Reading is not stopped, unless they choose to type a note.
+     */
+    private void markWrong() {
+        Speaker sp = Speaker.get(this);
+        java.util.List<Speaker.Now> parts = sp.recentParts();
+        StringBuilder d = new StringBuilder();
+        String app = pkg == null || pkg.isEmpty() ? "" : appLabel(pkg);
+        if (!app.isEmpty()) d.append("app: ").append(app).append('\n');
+        if (parts.isEmpty()) d.append("nothing had been read yet\n");
+        for (int k = 0; k < parts.size(); k++) {
+            Speaker.Now n = parts.get(k);
+            String said = n.text == null ? "" : n.text.replace('\n', ' ');
+            if (said.length() > 400) said = said.substring(0, 400) + "\u2026";
+            d.append(k == parts.size() - 1 ? "being said: " : "just before: ").append('"').append(TextPrep.unmark(said)).append("\"\n");
+            d.append("  by ").append(n.who).append(" \u00B7 ").append(n.voice).append('\n');
+            d.append("  ").append(n.effect).append(" \u00B7 feeling ").append(n.feeling).append(" \u00B7 ").append(n.tone).append(" \u00B7 ").append(n.levels).append('\n');
+        }
+        Faults.add(this, true, "that was wrong", d.toString());
+        Logs.d(this, "MARK sounded wrong: " + sp.describeCurrent());
+        showFaultCard();
+    }
+
+    private void showFaultCard() {
+        hideFaultCard();
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(Theme.dp(this, 16));
+        bg.setColor(0xF0161113);
+        bg.setStroke(Theme.dp(this, 1), Theme.LINE_STRONG);
+        card.setBackground(bg);
+        int p = Theme.dp(this, 12);
+        card.setPadding(p, p, p, p);
+        TextView title = Theme.body(this, "\u2691  Saved. What was wrong?", Theme.GOLD_LIGHT, 14);
+        title.setTypeface(Theme.sansBold(this));
+        card.addView(title);
+        String[][] what = {{"A word", "word"}, {"The voice", "voice"}, {"A long pause", "pause"}, {"Wrong part read", "part"},
+                {"Type a note\u2026", "note"}, {"Done", "done"}};
+        LinearLayout row = null;
+        for (int k = 0; k < what.length; k++) {
+            if (k % 2 == 0) {
+                row = new LinearLayout(this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                card.addView(row, Theme.spaced(this, 8));
+            }
+            final String id = what[k][1], label = what[k][0];
+            TextView chip = Theme.body(this, label, Theme.INK, 14);
+            chip.setGravity(Gravity.CENTER);
+            chip.setPadding(p, p * 2 / 3, p, p * 2 / 3);
+            GradientDrawable cb = new GradientDrawable();
+            cb.setCornerRadius(Theme.dp(this, 12));
+            cb.setColor(id.equals("done") ? 0x00000000 : Theme.WINE);
+            cb.setStroke(Theme.dp(this, 1), Theme.LINE_STRONG);
+            chip.setBackground(cb);
+            chip.setOnClickListener(v -> faultChosen(id, label));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            if (k % 2 == 0) lp.setMarginEnd(Theme.dp(this, 8));
+            row.addView(chip, lp);
+        }
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        WindowManager.LayoutParams lp = new WindowManager.LayoutParams((int) (dm.widthPixels * 0.86f), WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT);
+        lp.gravity = Gravity.TOP | Gravity.START;
+        lp.x = (int) (dm.widthPixels * 0.07f);
+        lp.y = usableScreen().top + Theme.dp(this, 60);
+        try {
+            wm.addView(card, lp);
+            faultCard = card;
+        } catch (Exception e) {
+            Logs.d(this, "that was wrong: could not show the card (" + e + ")");
+            android.widget.Toast.makeText(this, "Saved on the fault list.", android.widget.Toast.LENGTH_SHORT).show();
+            return;
+        }
+        // Not answered: it goes away by itself, and the fault stays saved.
+        main.postDelayed(hideFault, 10000);
+    }
+
+    private void faultChosen(String id, String label) {
+        hideFaultCard();
+        if (id.equals("done")) return;
+        if (!id.equals("note")) Faults.addToLast(this, "what: " + label.toLowerCase(java.util.Locale.ROOT));
+        if (id.equals("note") || id.equals("word")) {
+            // Typing needs reading to wait; it goes on when the box is closed.
+            Speaker sp = Speaker.get(this);
+            boolean was = sp.isSpeaking() && !sp.isPaused();
+            if (was) sp.pause();
+            startActivity(new android.content.Intent(this, FaultNoteActivity.class)
+                    .putExtra(FaultNoteActivity.EXTRA_RESUME, was)
+                    .putExtra(FaultNoteActivity.EXTRA_HINT, id.equals("word") ? "Which word, and how should it sound? For example: Schabowski = Sha-bov-ski" : "")
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP));
+            return;
+        }
+        android.widget.Toast.makeText(this, "Saved. Send the log when you are done: the faults are at the top.", android.widget.Toast.LENGTH_SHORT).show();
+    }
+
+    private void hideFaultCard() {
+        main.removeCallbacks(hideFault);
+        if (faultCard == null) return;
+        try {
+            wm.removeView(faultCard);
+        } catch (Exception ignored) {
+        }
+        faultCard = null;
+    }
+
     private void toggleNowCard() {
         if (nowCard != null) {
             hideNowCard();
@@ -3916,10 +4032,10 @@ public class ReaderService extends AccessibilityService {
     private void showFan() {
         if (fan != null || button == null) return;
         List<String[]> items = new ArrayList<>(Shortcuts.chosen(this));
-        // (Not twice when "Sounded wrong" is one of the four chosen.)
+        // (Not twice when "That was wrong" is one of the four chosen.)
         boolean wrongChosen = false;
         for (String[] it : items) wrongChosen |= it[0].equals("wrong");
-        if (!wrongChosen) items.add(new String[]{"wrong", "\u2691", "Sounded wrong"});
+        if (!wrongChosen) items.add(new String[]{"wrong", "\u2691", "That was wrong"});
         boolean hereChosen = false;
         for (String[] it : items) hereChosen |= it[0].equals("here");
         if (!hereChosen) items.add(0, new String[]{"here", "\uD83D\uDC46", "Read from here"});
@@ -4009,15 +4125,17 @@ public class ReaderService extends AccessibilityService {
             int y = cy - h / 2;
             col.setX(Math.max(0, Math.min(f.getWidth() - w, x)));
             col.setY(Math.max(0, Math.min(f.getHeight() - h, y)));
-            // (For the phone test: where "Read from here" is, once placed.)
+            // (For the phone test: where "Read from here" and "That was wrong" are, once placed.)
             if (Prefs.testMode(this)) f.post(() -> {
                 for (int k = 0; k < col.getChildCount(); k++) {
                     View row = col.getChildAt(k);
                     View ball = row instanceof LinearLayout && ((LinearLayout) row).getChildCount() > 0 ? ((LinearLayout) row).getChildAt(0) : null;
-                    if (ball == null || !"Read from here".contentEquals(ball.getContentDescription() == null ? "" : ball.getContentDescription())) continue;
+                    String cd = ball == null || ball.getContentDescription() == null ? "" : ball.getContentDescription().toString();
+                    String tag = cd.equals("Read from here") ? "here" : cd.equals("That was wrong") ? "wrong" : null;
+                    if (tag == null) continue;
                     int[] at = new int[2];
                     row.getLocationOnScreen(at);
-                    Logs.t(this, "fan here at " + (at[0] + row.getWidth() / 2) + "," + (at[1] + row.getHeight() / 2));
+                    Logs.t(this, "fan " + tag + " at " + (at[0] + row.getWidth() / 2) + "," + (at[1] + row.getHeight() / 2));
                 }
             });
         });

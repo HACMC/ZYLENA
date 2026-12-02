@@ -23,7 +23,7 @@ final class Shortcuts {
             {"picture", "🖼", "Picture text"},
             {"audio", "💾", "Save audio"},
             {"fix", "✎", "Fix a word"},
-            {"wrong", "⚑", "Sounded wrong"},
+            {"wrong", "⚑", "That was wrong"},
             {"here", "👆", "Read from here"},
             {"now", "📊", "What's playing"}};
 

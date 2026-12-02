@@ -73,9 +73,10 @@ public class LogActivity extends Activity {
         // Asked first: a log that shows a problem is easily lost with one tap.
         clear.setOnClickListener(v -> new android.app.AlertDialog.Builder(this)
                 .setTitle("Clear the log?")
-                .setMessage("Everything in it is deleted. Save or share it first if it shows a problem.")
+                .setMessage("Everything in it is deleted, and the fault list at its top too. Save or share it first if it shows a problem.")
                 .setPositiveButton("Clear", (d, w) -> {
                     Logs.clear(this);
+                    Faults.clear(this);
                     show();
                 })
                 .setNegativeButton("Cancel", null)
@@ -114,13 +115,13 @@ public class LogActivity extends Activity {
             int nl = all.indexOf('\n');
             if (nl >= 0) all = "(older entries left out)\n" + all.substring(nl + 1);
         }
-        return header() + all;
+        return header() + Faults.section(this) + all;
     }
 
     /** The whole log (not only the newest part) as a .txt file in Downloads, to attach where it's needed. */
     private void saveTxt() {
         String name = "ZYLENA-log-" + new java.text.SimpleDateFormat("yyyy-MM-dd-HHmm", java.util.Locale.US).format(new java.util.Date()) + ".txt";
-        byte[] body = (header() + Logs.read(this)).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        byte[] body = (header() + Faults.section(this) + Logs.read(this)).getBytes(java.nio.charset.StandardCharsets.UTF_8);
         try {
             if (Build.VERSION.SDK_INT >= 29) {
                 android.content.ContentValues cv = new android.content.ContentValues();
@@ -148,7 +149,7 @@ public class LogActivity extends Activity {
 
     private void show() {
         String all = Logs.read(this);
-        text.setText(header() + (all.isEmpty() ? "(no log yet. Tap the gold button on a screen, then come back.)" : all));
+        text.setText(header() + Faults.section(this) + (all.isEmpty() ? "(no log yet. Tap the gold button on a screen, then come back.)" : all));
         scroll.post(() -> scroll.fullScroll(ScrollView.FOCUS_DOWN));
     }
 }
