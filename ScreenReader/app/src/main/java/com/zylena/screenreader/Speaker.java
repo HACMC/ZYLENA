@@ -327,6 +327,8 @@ final class Speaker {
         curRun = i;
         posRun = i;
         posFrac = 0f;
+        java.util.function.BiConsumer<Integer, Integer> sp = saveProgress;
+        if (rec != null && sp != null) main.post(() -> sp.accept(i + 1, runs.size()));
         rangeSeen = false;
         runStartedAt = System.currentTimeMillis();
         if (!translating && !Prefs.testMode(ctx)) main.post(() -> queueAhead(runs, gen, i));
@@ -348,6 +350,12 @@ final class Speaker {
 
     private void allDone(int gen) {
         if (gen != generation) return;
+        if (rec != null) {
+            Logs.d(ctx, "saving audio: all of it made");
+            setSpeaking(false);
+            saveFinished();
+            return;
+        }
         Logs.d(ctx, "finished reading");
         Progress p = progress;
         if (tracking && p != null) main.post(p::onFinished);
@@ -487,6 +495,10 @@ final class Speaker {
     void speak(List<TextPrep.Seg> segs, boolean track) {
         stop();
         if (segs.isEmpty()) return;
+        start(segs, track);
+    }
+
+    private void start(List<TextPrep.Seg> segs, boolean track) {
         curRun = 0;
         partSpan.clear();
         sfxAt.clear();
@@ -563,6 +575,14 @@ final class Speaker {
     void stop() {
         boolean wasPaused = paused;
         generation++;
+        if (rec != null) {
+            rec = null;
+            Logs.d(ctx, "saving audio: stopped");
+            toast("Saving the audio stopped.");
+            Runnable d = saveDone;
+            saveDone = null;
+            if (d != null) main.post(d);
+        }
         endWait();
         paused = false;
         sleepFinishing = false;
@@ -583,7 +603,7 @@ final class Speaker {
 
     /** Stops for now but keeps the place; resume() continues from the paragraph that was being read. */
     void pause() {
-        if (!speaking) return;
+        if (!speaking || rec != null) return; // (saving to a file: only Stop)
         List<TextPrep.Seg> runs = currentRuns;
         int at = Math.max(0, Math.min(curRun, runs.size() - 1));
         boolean track = tracking;
@@ -788,7 +808,7 @@ final class Speaker {
                             String[] p = id.split(":");
                             if (p.length > 2 && p[2].equals("x")) {
                                 String fx = sfxNow.remove(id);
-                                if (fx != null && Integer.parseInt(p[0]) == generation) Sfx.play(ctx, fx, true);
+                                if (fx != null && Integer.parseInt(p[0]) == generation && rec == null) Sfx.play(ctx, fx, true);
                                 return;
                             }
                             int piece = p.length > 2 && p[2].startsWith("p") ? Integer.parseInt(p[2].substring(1)) : 0;
@@ -818,10 +838,6 @@ final class Speaker {
                             main.post(() -> deepMarker(id, false, ""));
                             return;
                         }
-                        if (id.startsWith("save:")) {
-                            if (id.endsWith(":last")) saveFinished();
-                            return;
-                        }
                         if (id.endsWith(":last")) allDone(Integer.parseInt(id.split(":")[0]));
                     }
 
@@ -841,10 +857,6 @@ final class Speaker {
                         if (!id.startsWith("save:") && !id.startsWith("deep:")) Faults.add(ctx, false, "the phone's voice failed", (why.isEmpty() ? "no reason given" : why) + " (part " + id + ")");
                         if (id.startsWith("deep:")) {
                             main.post(() -> deepMarker(id, true, why));
-                            return;
-                        }
-                        if (id.startsWith("save:")) {
-                            if (id.endsWith(":last")) saveFinished();
                             return;
                         }
                         if (id.endsWith(":last")) allDone(Integer.parseInt(id.split(":")[0]));
@@ -878,7 +890,7 @@ final class Speaker {
             return;
         }
         // Translate: only the screen's own text, not ZYLENA's messages and samples.
-        boolean translate = tracking && Prefs.translate(ctx);
+        boolean translate = (tracking || rec != null) && Prefs.translate(ctx);
         ensureTts(() -> {
             if (gen != generation) return;
             tts.setSpeechRate(Prefs.rate(ctx));
@@ -908,7 +920,7 @@ final class Speaker {
         // the next paragraphs' own lines (Jesus's teaching goes on) are recorded meanwhile, so no silence comes between them.
         if (gen != generation || runs != currentRuns || tts == null) return;
         // Gemini's voice gets more at a time: it asks for several paragraphs in one request.
-        int upTo = Math.min(runs.size() - 1, speaking + (GeminiVoice.usable(ctx) ? 8 : AHEAD));
+        int upTo = Math.min(runs.size() - 1, speaking + (GeminiVoice.usable(ctx) && rec == null ? 8 : AHEAD));
         while (queuedTo < upTo) {
             queuedTo++;
             queue(runs, gen, queuedTo);
@@ -1178,7 +1190,7 @@ final class Speaker {
             handLate.add(new int[]{gen, i});
             return;
         }
-        if (GeminiVoice.usable(ctx) && !Prefs.testMode(ctx)) {
+        if (GeminiVoice.usable(ctx) && !Prefs.testMode(ctx) && rec == null) {
             TextPrep.Seg s = runs.get(i);
             boolean newPara = i > 0 && runs.get(i - 1).lastLine != s.line;
             boolean head = newPara && (s.heading || runs.get(i - 1).heading);
@@ -1250,7 +1262,7 @@ final class Speaker {
         if (!leadIn.isEmpty()) {
             Runnable lead = () -> {
                 if (gen != generation || tts == null) return;
-                for (long ms : leadIn) tts.playSilentUtterance(ms, TextToSpeech.QUEUE_ADD, gen + ":-1");
+                for (long ms : leadIn) silenceOut(ms, gen + ":-1");
             };
             if (deepHold) deepHeld.add(lead);
             else lead.run();
@@ -1450,15 +1462,15 @@ final class Speaker {
             final DeepReq deep = fx != null ? prepareDeep(say, id, fr, fp, fl * fx.vol, run, part, lastPart, gen, fx) : null;
             Runnable emit = () -> {
                 if (gen != generation || tts == null) return;
-                if (breath) tts.playSilentUtterance(change, TextToSpeech.QUEUE_ADD, gen + ":-1");
-                if (sfxHoldF > 0 && part == sfxPart) tts.playSilentUtterance(sfxHoldF, TextToSpeech.QUEUE_ADD, sfxId);
+                if (breath) silenceOut(change, gen + ":-1");
+                if (sfxHoldF > 0 && part == sfxPart) sfxOut(sfxHoldF, sfxId);
                 applyVoice(fl2, who);
                 tts.setSpeechRate(fr);
                 tts.setPitch(fp);
                 if (deep != null) deepTurn(deep);
-                else tts.speak(say, TextToSpeech.QUEUE_ADD, fhow, id);
-                if (think) tts.playSilentUtterance(after, TextToSpeech.QUEUE_ADD, gen + ":-1");
-                if (gapAfter > 0) tts.playSilentUtterance(gapAfter, TextToSpeech.QUEUE_ADD, gen + ":-1");
+                else sayOut(say, fhow, id);
+                if (think) silenceOut(after, gen + ":-1");
+                if (gapAfter > 0) silenceOut(gapAfter, gen + ":-1");
             };
             // What comes after God's words waits until they have been played (they are played by ZYLENA itself).
             if (deepHold) deepHeld.add(emit);
@@ -1565,6 +1577,8 @@ final class Speaker {
         VoiceFx.Style fx;
         /** The next piece of the same line (a long one is recorded and played in pieces), or null. */
         DeepReq next;
+        /** Saving to a file: its place in the saved reading. */
+        Slot slot;
         /** Where its last word ends in pcm (the room rings on after it), and the mark it ends with (a full stop, a comma…). */
         int speechEnd;
         char endMark;
@@ -1760,6 +1774,11 @@ final class Speaker {
     /** The line's turn has come in the voice's queue: what follows waits until all its pieces have been played. */
     private void deepTurn(DeepReq d) {
         deepHold = true;
+        List<Slot> r = rec;
+        if (r != null) {
+            d.slot = new Slot();
+            r.add(d.slot);
+        }
         if (d.pre) {
             // Recorded (or being recorded) by the second engine: this marks its place among what the first engine says.
             tts.playSilentUtterance(10, TextToSpeech.QUEUE_ADD, d.rid);
@@ -1943,7 +1962,7 @@ final class Speaker {
      * and why. Only a wait that can be heard (over 1.5 s) is noted.
      */
     private void pauseCheck(DeepReq d) {
-        if (d.reachedAt == 0) return;
+        if (d.reachedAt == 0 || rec != null) return; // (saving to a file: nothing is heard, so no pause either)
         long now = android.os.SystemClock.elapsedRealtime(), wait = now - d.reachedAt;
         if (wait < 1500) return;
         String why = d.failed ? "its recording failed (" + (d.why.isEmpty() ? "no reason given" : d.why) + "), so it is read the ordinary way"
@@ -1982,7 +2001,12 @@ final class Speaker {
         tts.setPitch(d.pitch * d.fx.pf);
         android.os.Bundle how = new android.os.Bundle();
         how.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, d.loud);
-        tts.speak(words.toString(), TextToSpeech.QUEUE_ADD, how, d.id);
+        List<Slot> r = rec;
+        if (r != null && d.slot != null) { // saving: in the line's own place
+            d.slot.wav = nextSaveFile();
+            d.slot.gain = Math.min(1f, d.loud);
+            tts.synthesizeToFile(words.toString(), null, d.slot.wav, d.id);
+        } else sayOut(words.toString(), how, d.id);
         releaseHeld(d.gen);
     }
 
@@ -2001,6 +2025,10 @@ final class Speaker {
             int sr = d.sr;
             d.pcm = null;
             final int frames = pcm.length;
+            if (rec != null && d.slot != null) {
+                saveDeep(d, pcm, sr);
+                return;
+            }
             android.media.AudioTrack tr = new android.media.AudioTrack.Builder()
                     .setAudioAttributes(attrs)
                     .setAudioFormat(new android.media.AudioFormat.Builder().setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT)
@@ -2573,47 +2601,171 @@ final class Speaker {
 
     // ------------------------------------------------------------ save as audio
 
-    private java.io.File saveDir;
-    private int saveCount;
-
-    /** Speaks the text into a WAV file in Downloads (Music folder on older phones) instead of out loud. */
-    void saveAudio(List<TextPrep.Seg> segs) {
-        stop();
-        if (segs.isEmpty()) return;
-        List<TextPrep.Seg> runs = TextPrep.merge(segs, RUN_MAX, RUN_MAX, false, true);
-        toast("Saving the reading as an audio file\u2026");
-        ensureTts(() -> {
-            saveDir = new java.io.File(ctx.getCacheDir(), "save");
-            java.io.File[] old = saveDir.listFiles();
-            if (old != null) for (java.io.File f : old) f.delete();
-            saveDir.mkdirs();
-            saveCount = runs.size();
-            tts.setPitch(Prefs.pitch(ctx));
-            for (int i = 0; i < runs.size(); i++) {
-                TextPrep.Seg s = runs.get(i);
-                applyVoice(s.lang);
-                tts.setSpeechRate(rateFor(s.lang));
-                String id = "save:" + i + (i == runs.size() - 1 ? ":last" : "");
-                tts.synthesizeToFile(TextPrep.withoutHalts(TextPrep.say(TextPrep.unmark(s.text), s.lang)), null, new java.io.File(saveDir, String.format(Locale.US, "%04d.wav", i)), id);
-            }
-            Logs.d(ctx, "saving " + runs.size() + " pieces to audio");
-        });
+    /**
+     * One piece of the saved reading, in the order it is heard: what the phone's voice said (a file it made), a voice changed
+     * into God's, Jesus's or a character's (the changed sound), a sound effect, and the silence after any of them.
+     */
+    static final class Slot {
+        java.io.File wav;
+        short[] pcm;
+        int sr;
+        long silence;
+        float gain = 1f;
     }
 
+    /** Saving: everything that would be played goes here instead, in order (null when not saving). */
+    private volatile List<Slot> rec;
+    private java.io.File saveDir;
+    private int saveFiles;
+    private Runnable saveDone;
+    /** For the banner while saving: "paragraph 12 of 80". */
+    private volatile java.util.function.BiConsumer<Integer, Integer> saveProgress;
+
+    void setSaveProgress(java.util.function.BiConsumer<Integer, Integer> p) {
+        saveProgress = p;
+    }
+
+    boolean isSaving() {
+        return rec != null;
+    }
+
+    /**
+     * Saves the reading as one audio file, exactly as it would be heard: every voice (the storyteller, the Bible voice, God,
+     * Jesus, the characters, with their effects), the translation, the pauses and the sound effects. Nothing is heard meanwhile.
+     * done runs when it is over (saved, failed or stopped).
+     */
+    void saveAudio(List<TextPrep.Seg> segs, Runnable done) {
+        stop();
+        if (segs.isEmpty()) {
+            if (done != null) done.run();
+            return;
+        }
+        saveDir = new java.io.File(ctx.getCacheDir(), "save");
+        java.io.File[] old = saveDir.listFiles();
+        if (old != null) for (java.io.File f : old) f.delete();
+        saveDir.mkdirs();
+        saveFiles = 0;
+        saveDone = done;
+        rec = java.util.Collections.synchronizedList(new ArrayList<>());
+        Logs.d(ctx, "saving audio: " + segs.size() + " pieces, with every voice" + (Prefs.translate(ctx) ? ", translated" : ""));
+        toast("Saving the audio with all its voices\u2026 Nothing is heard meanwhile.");
+        start(segs, false);
+    }
+
+    private java.io.File nextSaveFile() {
+        return new java.io.File(saveDir, String.format(Locale.US, "%05d.wav", saveFiles++));
+    }
+
+    /** The phone's voice says it, or, while saving, makes it into a file in its place. */
+    private void sayOut(String text, android.os.Bundle how, String id) {
+        List<Slot> r = rec;
+        if (r == null) {
+            tts.speak(text, TextToSpeech.QUEUE_ADD, how, id);
+            return;
+        }
+        Slot sl = new Slot();
+        sl.wav = nextSaveFile();
+        // (A file is made at full loudness: how loud it is meant to be is put in when the pieces are joined.)
+        if (how != null) sl.gain = how.getFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1f);
+        r.add(sl);
+        if (tts.synthesizeToFile(text, null, sl.wav, id) != TextToSpeech.SUCCESS) Logs.d(ctx, "saving audio: the voice refused " + id);
+    }
+
+    /** A pause. While saving it is written into the file, and the voice goes straight on. */
+    private void silenceOut(long ms, String id) {
+        List<Slot> r = rec;
+        if (r != null) {
+            Slot sl = new Slot();
+            sl.silence = ms;
+            r.add(sl);
+        }
+        tts.playSilentUtterance(r != null ? 5 : ms, TextToSpeech.QUEUE_ADD, id);
+    }
+
+    /** The reading is held while a sound effect plays; while saving, the sound goes into the file. */
+    private void sfxOut(long hold, String id) {
+        List<Slot> r = rec;
+        if (r == null) {
+            tts.playSilentUtterance(hold, TextToSpeech.QUEUE_ADD, id);
+            return;
+        }
+        String name = sfxNow.remove(id);
+        Slot sl = new Slot();
+        sl.pcm = name == null ? null : Sfx.sound(ctx, name);
+        sl.sr = Sfx.rate();
+        long len = sl.pcm == null ? 0 : sl.pcm.length * 1000L / sl.sr;
+        sl.silence = Math.max(0, hold - len);
+        r.add(sl);
+        tts.playSilentUtterance(5, TextToSpeech.QUEUE_ADD, id);
+    }
+
+    /** Saving: God's, Jesus's or a character's changed voice goes into the file, with the pause a speaker takes after it. */
+    private void saveDeep(DeepReq d, short[] pcm, int sr) {
+        final int gen = d.gen;
+        int frames = pcm.length;
+        long spoken = Math.min(frames, Math.max(1, d.speechEnd)) * 1000L / sr;
+        DeepReq next = d.next;
+        long goOn = next != null ? spoken + pauseAfter(d.endMark) : d.last ? frames * 1000L / sr + 250 : spoken + 200;
+        int keep = (int) Math.min(frames, goOn * sr / 1000);
+        short[] out = keep == frames ? pcm : java.util.Arrays.copyOf(pcm, keep);
+        if (keep < frames) { // the room's ring is cut where the next voice would come in: faded, not clipped
+            int fade = Math.min(keep, sr / 40);
+            for (int x = 0; x < fade; x++) out[keep - 1 - x] = (short) (out[keep - 1 - x] * x / (float) fade);
+        }
+        d.slot.pcm = out;
+        d.slot.sr = sr;
+        d.slot.gain = Math.min(1f, d.loud);
+        d.slot.silence = Math.max(0, goOn - keep * 1000L / sr);
+        if (d.first) {
+            if (d.part == 0) runStarted(d.run, gen);
+            partStarted(d.run, d.part, gen);
+        }
+        List<Slot> r = rec;
+        if (next != null && r != null) { // the line's next piece comes right after this one
+            next.slot = new Slot();
+            synchronized (r) {
+                int at = r.indexOf(d.slot);
+                r.add(at < 0 ? r.size() : at + 1, next.slot);
+            }
+        }
+        final boolean last = d.last;
+        deepFinishTask = () -> {
+            if (gen != generation) return;
+            if (next != null) {
+                nextPiece(next);
+                return;
+            }
+            releaseHeld(gen);
+            if (last) allDone(gen);
+        };
+        main.post(deepFinishTask);
+    }
+
+    /** Everything has been made: the pieces are joined into one file, away from the main thread. */
     private void saveFinished() {
+        final List<Slot> made = rec, slots;
+        if (made == null) return;
+        synchronized (made) {
+            slots = new ArrayList<>(made);
+        }
+        rec = null;
+        final java.io.File dir = saveDir;
+        final Runnable done = saveDone;
+        saveDone = null;
+        toast("Putting the audio file together\u2026");
         new Thread(() -> {
             try {
-                String where = Audio.join(ctx, saveDir, saveCount);
+                String where = Audio.save(ctx, dir, slots);
                 Logs.d(ctx, "audio saved: " + where);
                 toast("Audio saved: " + where);
             } catch (Throwable e) { // out of memory too: that must not close ZYLENA
                 Logs.d(ctx, "saving audio failed: " + e);
                 toast("Couldn't save the audio: " + e.getMessage());
             }
+            if (done != null) main.post(done);
         }, "zylena-save").start();
     }
 
-    /** Text-to-speech apps installed on the phone (Google, Samsung, and any others the user added). */
     List<TextToSpeech.EngineInfo> phoneEngines() {
         List<TextToSpeech.EngineInfo> out = new ArrayList<>();
         if (tts != null && ttsReady) out.addAll(tts.getEngines());

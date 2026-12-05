@@ -20,7 +20,7 @@ import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
 
-/** Joins the per-paragraph WAV files the voice made into one file the user can keep or share. */
+/** Joins the pieces of a saved reading into one audio file the user can keep or share. */
 final class Audio {
     private Audio() {
     }
@@ -31,60 +31,170 @@ final class Audio {
     }
 
     /**
-     * Returns where the file went, e.g. "Download/ZYLENA/ZYLENA-20261024-2130.wav". One paragraph at a time is held in
-     * memory: the sound goes to a file as it is joined (a long chapter, all of it in memory twice over, ran the phone
-     * out of memory and closed ZYLENA).
+     * Joins the saved reading's pieces, in order, into one file in Downloads/ZYLENA; returns where it went, e.g.
+     * "Download/ZYLENA/ZYLENA-20261205-2130.m4a". An .m4a (AAC) file, about a seventh of the size of a .wav; a .wav when the phone
+     * cannot make one. One piece at a time is held in memory: the sound goes to a file as it is joined (a long chapter, all of it in
+     * memory, ran the phone out of memory and closed ZYLENA).
      */
-    static String join(Context c, File dir, int count) throws Exception {
+    static String save(Context c, File dir, java.util.List<Speaker.Slot> slots) throws Exception {
         int rate = 0;
+        for (Speaker.Slot s : slots) { // the phone voice's own rate, which most of it is in
+            if (s.wav != null && s.wav.exists() && s.wav.length() >= 44) {
+                Pcm p = read(s.wav);
+                if (p != null) {
+                    rate = p.rate;
+                    break;
+                }
+            }
+        }
+        if (rate == 0) for (Speaker.Slot s : slots) if (s.pcm != null && s.sr > 0) {
+            rate = s.sr;
+            break;
+        }
+        if (rate == 0) throw new Exception("the voice made no sound");
         long bytes = 0;
-        short[] gap = null;
         File joined = new File(dir, "joined.pcm");
         try {
             try (OutputStream all = new java.io.BufferedOutputStream(new FileOutputStream(joined), 1 << 16)) {
-                for (int i = 0; i < count; i++) {
-                    File f = new File(dir, String.format(Locale.US, "%04d.wav", i));
-                    if (!f.exists() || f.length() < 44) continue;
-                    Pcm p = read(f);
-                    f.delete();
-                    if (p == null) continue;
-                    if (rate == 0) {
-                        rate = p.rate;
-                        gap = new short[rate * 35 / 100]; // a short breath between paragraphs
+                for (Speaker.Slot s : slots) {
+                    short[] pcm = null;
+                    int sr = rate;
+                    if (s.wav != null) {
+                        if (s.wav.exists() && s.wav.length() >= 44) {
+                            Pcm p = read(s.wav);
+                            if (p != null) {
+                                pcm = p.samples;
+                                sr = p.rate;
+                            }
+                        }
+                        s.wav.delete();
+                    } else if (s.pcm != null) {
+                        pcm = s.pcm;
+                        sr = s.sr;
                     }
-                    short[] s = p.rate == rate ? p.samples : resample(p.samples, p.rate, rate);
-                    if (bytes > 0) bytes += write(all, gap);
-                    bytes += write(all, s);
+                    if (pcm != null && pcm.length > 0) {
+                        if (sr != rate) pcm = resample(pcm, sr, rate);
+                        if (s.gain < 0.999f) for (int i = 0; i < pcm.length; i++) pcm[i] = (short) (pcm[i] * s.gain);
+                        bytes += write(all, pcm);
+                    }
+                    if (s.silence > 0) bytes += write(all, new short[(int) (s.silence * rate / 1000)]);
                 }
             }
-            if (rate == 0) throw new Exception("the voice made no sound");
+            if (bytes == 0) throw new Exception("the voice made no sound");
+            String stamp = "ZYLENA-" + new SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(new Date());
+            File m4a = new File(dir, "joined.m4a");
+            try {
+                aac(joined, rate, m4a);
+                try {
+                    return keep(c, stamp + ".m4a", "audio/mp4", m4a, null);
+                } finally {
+                    m4a.delete();
+                }
+            } catch (Exception e) {
+                m4a.delete();
+                Logs.d(c, "saving audio: no .m4a (" + e + "), saving a .wav");
+            }
             // A WAV file holds at most 4 GB; hours of speech are far below that.
             if (bytes > Integer.MAX_VALUE - 64) throw new Exception("the reading is too long for one audio file");
-            byte[] wav = header((int) bytes, rate);
-
-            String name = "ZYLENA-" + new SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(new Date()) + ".wav";
-            if (Build.VERSION.SDK_INT >= 29) {
-                ContentValues v = new ContentValues();
-                v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
-                v.put(MediaStore.MediaColumns.MIME_TYPE, "audio/wav");
-                v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/ZYLENA");
-                Uri uri = c.getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
-                if (uri == null) throw new Exception("Downloads isn't available");
-                try (OutputStream o = c.getContentResolver().openOutputStream(uri)) {
-                    if (o == null) throw new Exception("Downloads isn't available");
-                    o.write(wav);
-                    copy(joined, o);
-                }
-                return "Download/ZYLENA/" + name;
-            }
-            File out = new File(c.getExternalFilesDir(Environment.DIRECTORY_MUSIC), name);
-            try (OutputStream o = new FileOutputStream(out)) {
-                o.write(wav);
-                copy(joined, o);
-            }
-            return out.getAbsolutePath();
+            return keep(c, stamp + ".wav", "audio/wav", joined, header((int) bytes, rate));
         } finally {
             joined.delete();
+        }
+    }
+
+    /** Puts the file in Downloads/ZYLENA (in ZYLENA's Music folder before Android 10); head goes first when given. */
+    private static String keep(Context c, String name, String mime, File body, byte[] head) throws Exception {
+        if (Build.VERSION.SDK_INT >= 29) {
+            ContentValues v = new ContentValues();
+            v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+            v.put(MediaStore.MediaColumns.MIME_TYPE, mime);
+            v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/ZYLENA");
+            Uri uri = c.getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+            if (uri == null) throw new Exception("Downloads isn't available");
+            try (OutputStream o = c.getContentResolver().openOutputStream(uri)) {
+                if (o == null) throw new Exception("Downloads isn't available");
+                if (head != null) o.write(head);
+                copy(body, o);
+            }
+            return "Download/ZYLENA/" + name;
+        }
+        File out = new File(c.getExternalFilesDir(Environment.DIRECTORY_MUSIC), name);
+        try (OutputStream o = new FileOutputStream(out)) {
+            if (head != null) o.write(head);
+            copy(body, o);
+        }
+        return out.getAbsolutePath();
+    }
+
+    /** Mono 16-bit sound (little-endian, as Android holds it) into an .m4a file, AAC at 64 kbit/s, with the phone's encoder. */
+    private static void aac(File pcm, int rate, File out) throws Exception {
+        android.media.MediaFormat fmt = android.media.MediaFormat.createAudioFormat(android.media.MediaFormat.MIMETYPE_AUDIO_AAC, rate, 1);
+        fmt.setInteger(android.media.MediaFormat.KEY_AAC_PROFILE, android.media.MediaCodecInfo.CodecProfileLevel.AACObjectLC);
+        fmt.setInteger(android.media.MediaFormat.KEY_BIT_RATE, 64000);
+        fmt.setInteger(android.media.MediaFormat.KEY_MAX_INPUT_SIZE, 16384);
+        android.media.MediaCodec enc = android.media.MediaCodec.createEncoderByType(android.media.MediaFormat.MIMETYPE_AUDIO_AAC);
+        android.media.MediaMuxer mux = null;
+        boolean muxing = false;
+        try (InputStream in = new java.io.BufferedInputStream(new FileInputStream(pcm), 1 << 16)) {
+            enc.configure(fmt, null, null, android.media.MediaCodec.CONFIGURE_FLAG_ENCODE);
+            enc.start();
+            mux = new android.media.MediaMuxer(out.getPath(), android.media.MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
+            android.media.MediaCodec.BufferInfo info = new android.media.MediaCodec.BufferInfo();
+            byte[] buf = new byte[16384];
+            long frames = 0;
+            int track = -1;
+            boolean inDone = false;
+            while (true) {
+                if (!inDone) {
+                    int ix = enc.dequeueInputBuffer(10_000);
+                    if (ix >= 0) {
+                        ByteBuffer ib = enc.getInputBuffer(ix);
+                        ib.clear();
+                        int want = Math.min(ib.remaining(), buf.length) & ~1, n = 0, r;
+                        while (n < want && (r = in.read(buf, n, want - n)) > 0) n += r;
+                        n &= ~1;
+                        long pts = frames * 1_000_000L / rate;
+                        if (n <= 0) {
+                            enc.queueInputBuffer(ix, 0, 0, pts, android.media.MediaCodec.BUFFER_FLAG_END_OF_STREAM);
+                            inDone = true;
+                        } else {
+                            ib.put(buf, 0, n);
+                            enc.queueInputBuffer(ix, 0, n, pts, 0);
+                            frames += n / 2;
+                        }
+                    }
+                }
+                int ox = enc.dequeueOutputBuffer(info, 10_000);
+                if (ox == android.media.MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                    track = mux.addTrack(enc.getOutputFormat());
+                    mux.start();
+                    muxing = true;
+                } else if (ox >= 0) {
+                    ByteBuffer ob = enc.getOutputBuffer(ox);
+                    if ((info.flags & android.media.MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0) info.size = 0;
+                    if (info.size > 0 && muxing && ob != null) {
+                        ob.position(info.offset);
+                        ob.limit(info.offset + info.size);
+                        mux.writeSampleData(track, ob, info);
+                    }
+                    enc.releaseOutputBuffer(ox, false);
+                    if ((info.flags & android.media.MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) break;
+                }
+            }
+            if (!muxing) throw new Exception("the encoder gave no sound");
+        } finally {
+            try {
+                enc.stop();
+            } catch (Exception ignored) {
+            }
+            enc.release();
+            if (mux != null) {
+                try {
+                    if (muxing) mux.stop();
+                } finally {
+                    mux.release();
+                }
+            }
         }
     }
 

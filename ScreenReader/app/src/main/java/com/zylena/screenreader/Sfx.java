@@ -222,6 +222,32 @@ final class Sfx {
         }
     }
 
+    /** The effect's sound at its volume (for a saved audio file), or null when it would not play. Mono, at rate(). */
+    static short[] sound(Context c, String name) {
+        if (!on || name == null || name.isEmpty() || Prefs.testMode(c) || volume <= 0.01f) return null;
+        try {
+            short[] pcm;
+            synchronized (made) {
+                pcm = made.get(name);
+                if (pcm == null) {
+                    pcm = make(name);
+                    if (pcm != null) made.put(name, pcm);
+                }
+            }
+            if (pcm == null) return null;
+            float vol = Math.min(1f, volume);
+            short[] out = new short[pcm.length];
+            for (int i = 0; i < pcm.length; i++) out[i] = (short) (pcm[i] * vol);
+            return out;
+        } catch (Throwable e) {
+            return null;
+        }
+    }
+
+    static int rate() {
+        return RATE;
+    }
+
     /** now: the reading was held for it, so it plays whatever came just before (the caller kept count). */
     static void play(Context c, String name, boolean now0) {
         if (!on || name == null || name.isEmpty() || Prefs.testMode(c)) return;

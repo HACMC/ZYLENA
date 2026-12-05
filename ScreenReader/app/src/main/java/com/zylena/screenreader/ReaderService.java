@@ -586,11 +586,17 @@ public class ReaderService extends AccessibilityService {
                 return;
             }
             hideBanner();
+            if (saveFor == readGen) {
+                saveFor = -1;
+                android.widget.Toast.makeText(this, "No text found on this screen to save.", android.widget.Toast.LENGTH_SHORT).show();
+                return;
+            }
             if (PictureText.supported()) readPictureText();
             else sp.speakText("I can't find any text on this screen. It may be a picture or a video.");
             return;
         }
         withPictureWords(() -> {
+            if (savingInstead()) return;
             int start = resumeLine();
             if (start > 0) Logs.d(this, "resuming at line " + start + ": " + Logs.snip(lines.get(start)));
             speakFrom(start);
@@ -684,11 +690,46 @@ public class ReaderService extends AccessibilityService {
         }), 300);
     }
 
-    /** Saves the screen's text as a spoken audio file in Downloads. */
+    /** The reading (readGen) whose text goes into an audio file once it is all found, instead of being read aloud; -1: none. */
+    private int saveFor = -1;
+
+    /**
+     * Saves the whole chapter as one audio file in Downloads, as it would be heard: the whole page is gone through first (as when
+     * reading), then every voice, the translation and the sound effects go into the file. Nothing is heard meanwhile.
+     */
     private void saveAudio() {
         hidePanel();
-        if (lines.isEmpty() && !snapshot()) return;
-        Speaker.get(this).saveAudio(segs);
+        Speaker sp = Speaker.get(this);
+        if (sp.isSaving()) {
+            android.widget.Toast.makeText(this, "Already saving. Tap the button, then Stop, to cancel.", android.widget.Toast.LENGTH_SHORT).show();
+            return;
+        }
+        cancelScan();
+        sp.stop();
+        Logs.d(this, "save audio: getting the whole page first");
+        showBanner("Getting the whole chapter for the audio file\u2026");
+        Bible.newReading(); // (verses are read in full, as in a new reading)
+        readScreen(0);
+        saveFor = readGen;
+    }
+
+    /** The text was found for a reading that was asked to be saved: true when it goes to the file (and so is not read aloud). */
+    private boolean savingInstead() {
+        if (saveFor < 0 || saveFor != readGen) return false;
+        saveFor = -1;
+        if (segs.isEmpty()) return false;
+        Speaker sp = Speaker.get(this);
+        sp.setSaveProgress((at, of) -> {
+            if (sp.isSaving()) showBanner("Saving audio: paragraph " + at + " of " + of + " (tap the button, then Stop, to cancel)");
+        });
+        Logs.d(this, "save audio: " + lines.size() + " paragraphs");
+        showBanner("Saving audio\u2026");
+        sp.saveAudio(segs, () -> {
+            hideBanner();
+            updateButtonIcon();
+        });
+        updateButtonIcon();
+        return true;
     }
 
     // --------------------------------------------- highlight on the screen
@@ -2025,6 +2066,10 @@ public class ReaderService extends AccessibilityService {
         segs = prep(lines);
         scanned = true;
         currentLine = -1;
+        if (savingInstead()) {
+            placing = false;
+            return;
+        }
         if (segs.isEmpty()) {
             hideBanner();
             updateButtonIcon();
@@ -3573,6 +3618,7 @@ public class ReaderService extends AccessibilityService {
                 break;
             case "stop":
                 Logs.d(this, "button: stop");
+                saveFor = -1;
                 cancelScan();
                 sp.stop();
                 break;
@@ -4095,7 +4141,8 @@ public class ReaderService extends AccessibilityService {
         for (int k = items.size() - 1; k >= 0; k--) if (items.get(k)[0].equals("pause")) items.remove(k);
         Speaker spk = Speaker.get(this);
         List<String[]> top = new ArrayList<>();
-        if (scanning || placing) top.add(new String[]{"stop", "\u23F9", "Stop"});
+        if (spk.isSaving()) top.add(new String[]{"stop", "\u23F9", "Stop saving the audio"});
+        else if (scanning || placing) top.add(new String[]{"stop", "\u23F9", "Stop"});
         else if (spk.isSpeaking()) {
             top.add(new String[]{"pause", "\u23F8", "Pause"});
             top.add(new String[]{"stop", "\u23F9", "Stop"});
@@ -4358,6 +4405,7 @@ public class ReaderService extends AccessibilityService {
     /** Stop from the app's player card: a scan under way stops too, as with the floating button. */
     void stopReading() {
         Logs.d(this, "player card: stop");
+        saveFor = -1;
         cancelScan();
         Speaker.get(this).stop();
     }
