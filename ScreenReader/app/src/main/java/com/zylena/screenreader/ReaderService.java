@@ -3625,6 +3625,9 @@ public class ReaderService extends AccessibilityService {
             case "back":
                 sp.skip(-1);
                 break;
+            case "off":
+                turnOff();
+                break;
             case "skip":
                 sp.skip(1);
                 break;
@@ -4120,6 +4123,19 @@ public class ReaderService extends AccessibilityService {
         }
     }
 
+    /**
+     * GCash and bank apps refuse to work while an app that can read the screen is on. ZYLENA switches itself off (Android lets an
+     * accessibility service do that, not switch itself on): back on with the accessibility shortcut or in Settings.
+     */
+    private void turnOff() {
+        Logs.d(this, "turned off from the menu");
+        cancelScan();
+        Speaker.get(this).stop();
+        android.widget.Toast.makeText(this, "ZYLENA is off. To turn it on again: hold both volume keys for 3 seconds "
+                + "(if ZYLENA is your accessibility shortcut), or Settings \u2192 Accessibility \u2192 ZYLENA.", android.widget.Toast.LENGTH_LONG).show();
+        main.postDelayed(this::disableSelf, 300);
+    }
+
     /** A tap on the button: the shortcuts open (or close, or the panel closes). Reading starts and stops from there. */
     private void tapButton() {
         button.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
@@ -4162,6 +4178,7 @@ public class ReaderService extends AccessibilityService {
         if (!nowChosen) items.add(new String[]{"now", "\uD83D\uDCCA", nowCard != null ? "Hide what's playing" : "What's playing"});
         items.add(new String[]{"panel", "\u2630", "All controls"});
         items.add(new String[]{"search", "\uD83D\uDD0D", "Search settings"});
+        items.add(new String[]{"off", "\u23FB", "Turn off ZYLENA (for GCash, banks)"});
         items.addAll(0, top);
         android.widget.FrameLayout f = new android.widget.FrameLayout(this);
         f.setBackgroundColor(0x33000000);

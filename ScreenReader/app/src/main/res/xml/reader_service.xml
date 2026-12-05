@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Only what reading needs: the screen's text, scrolling the page (gestures) and pictures' words (screenshots).
+     No key filtering: headset buttons reach ZYLENA through its media controls. Marked as an accessibility tool (a screen
+     reader), so Android and banking apps can tell it apart from apps that misuse these permissions. -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:accessibilityEventTypes="typeWindowStateChanged|typeViewScrolled|typeWindowsChanged|typeWindowContentChanged"
     android:accessibilityFeedbackType="feedbackSpoken"
-    android:accessibilityFlags="flagRequestFilterKeyEvents"
-    android:canRequestFilterKeyEvents="true"
     android:canPerformGestures="true"
     android:canRetrieveWindowContent="true"
     android:canTakeScreenshot="true"
+    android:isAccessibilityTool="true"
     android:description="@string/reader_desc"
     android:notificationTimeout="100" />

@@ -380,7 +380,10 @@ public class MainActivity extends Activity {
         String[][] steps = {
                 {"1", "Turn on ZYLENA in Accessibility", "Tap \"Turn on in Accessibility\" above for the steps, one by one."},
                 {"2", "Open any app, tap the gold button, then Read this screen", "Tap the button again for Pause, Resume or Stop. Drag it anywhere; drop it on the \u2715 to hide it. Opening ZYLENA always brings it back. Words inside pictures are read too, in their place."},
-                {"3", "More in the same menu", "Under Read, Pause and Stop are your shortcuts (choose them in More). Read from here: touch a paragraph to start there. All controls: pick a line to start from, Back, Pause, Skip, Translate (English read in Tagalog, Tagalog in English; online with internet, which is better, offline without), Button size (tap to change), Scan again, Picture text, Save audio and Settings. To put the button away, drag it onto the \u2715 at the bottom; opening ZYLENA brings it back."}};
+                {"3", "More in the same menu", "Under Read, Pause and Stop are your shortcuts (choose them in More). Read from here: touch a paragraph to start there. All controls: pick a line to start from, Back, Pause, Skip, Translate (English read in Tagalog, Tagalog in English; online with internet, which is better, offline without), Button size (tap to change), Scan again, Picture text, Save audio and Settings. To put the button away, drag it onto the \u2715 at the bottom; opening ZYLENA brings it back."},
+                {"4", "Using GCash or a bank app?", "They may refuse to open while a screen reader is on. Tap the button, then \"Turn off ZYLENA\" at the bottom of the menu. "
+                        + "To turn it on again quickly: Settings \u2192 Accessibility \u2192 ZYLENA \u2192 turn on \"ZYLENA shortcut\" and choose "
+                        + "\"Hold volume keys\". Then holding both volume keys for 3 seconds turns ZYLENA on or off."}};
         for (String[] st : steps) Ui.add(how, stepRow(st[0], st[1], st[2]));
         col.addView(how);
         return col;
