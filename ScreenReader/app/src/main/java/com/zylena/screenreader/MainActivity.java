@@ -379,8 +379,8 @@ public class MainActivity extends Activity {
         LinearLayout how = Ui.group(this);
         String[][] steps = {
                 {"1", "Turn on ZYLENA in Accessibility", "Tap \"Turn on in Accessibility\" above for the steps, one by one."},
-                {"2", "Open any app and tap the gold button", "Tap again to stop. Drag it anywhere; drop it on the \u2715 to hide it. Opening ZYLENA always brings it back. Words inside pictures are read too, in their place."},
-                {"3", "Hold the button for shortcuts", "A menu of shortcuts opens (choose them in More). Read from here: touch a paragraph to start there. All controls: pick a line to start from, Back, Pause, Skip, Translate (English read in Tagalog, Tagalog in English; online with internet, which is better, offline without), Button size (tap to change), Scan again, Picture text, Save audio and Settings. To put the button away, drag it onto the \u2715 at the bottom; opening ZYLENA brings it back."}};
+                {"2", "Open any app, tap the gold button, then Read this screen", "Tap the button again for Pause, Resume or Stop. Drag it anywhere; drop it on the \u2715 to hide it. Opening ZYLENA always brings it back. Words inside pictures are read too, in their place."},
+                {"3", "More in the same menu", "Under Read, Pause and Stop are your shortcuts (choose them in More). Read from here: touch a paragraph to start there. All controls: pick a line to start from, Back, Pause, Skip, Translate (English read in Tagalog, Tagalog in English; online with internet, which is better, offline without), Button size (tap to change), Scan again, Picture text, Save audio and Settings. To put the button away, drag it onto the \u2715 at the bottom; opening ZYLENA brings it back."}};
         for (String[] st : steps) Ui.add(how, stepRow(st[0], st[1], st[2]));
         col.addView(how);
         return col;
@@ -1548,7 +1548,7 @@ public class MainActivity extends Activity {
         set(tuckRow, Prefs.tuck(this));
         StringBuilder fanNames = new StringBuilder();
         for (String[] sc : Shortcuts.chosen(this)) fanNames.append(fanNames.length() == 0 ? "" : ", ").append(sc[2]);
-        fanRow.setSub("Hold the button: " + fanNames + " and All controls");
+        fanRow.setSub("Tap the button: Read / Pause / Stop, " + fanNames + " and All controls");
         dataRow.setSub(Net.usedThisMonth(this) + ". The online voice uses about 11 MB an hour of listening; "
                 + "translation adds less than 1 MB an hour.");
         set(autoRow, Prefs.autoRead(this));

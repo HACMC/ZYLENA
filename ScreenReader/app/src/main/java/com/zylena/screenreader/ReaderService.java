@@ -32,7 +32,7 @@ import java.util.HashMap;
 /**
  * The part that sees the screen. Android only allows reading other apps' text through an accessibility
  * service, so this is what the user switches on in Settings. It draws a small movable button over
- * every app: tap it to hear the screen, tap again to stop.
+ * every app: tap it for Read, Pause and Stop and the shortcuts.
  */
 public class ReaderService extends AccessibilityService {
     static volatile ReaderService instance;
@@ -3311,14 +3311,7 @@ public class ReaderService extends AccessibilityService {
         button.setOnTouchListener(new View.OnTouchListener() {
             float downX, downY;
             int startX, startY;
-            boolean dragging, longPressed;
-            final Runnable longPress = () -> {
-                longPressed = true;
-                button.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
-                if (panel != null) closePanel();
-                else if (fan != null) hideFan();
-                else showFan();
-            };
+            boolean dragging;
 
             @Override
             public boolean onTouch(View v, MotionEvent ev) {
@@ -3336,14 +3329,11 @@ public class ReaderService extends AccessibilityService {
                         startX = buttonLp.x;
                         startY = buttonLp.y;
                         dragging = false;
-                        longPressed = false;
-                        main.postDelayed(longPress, 550);
                         return true;
                     case MotionEvent.ACTION_MOVE:
                         float dx = ev.getRawX() - downX, dy = ev.getRawY() - downY;
                         if (!dragging && Math.hypot(dx, dy) > 16) {
                             dragging = true;
-                            main.removeCallbacks(longPress);
                             showDismissTarget();
                         }
                         if (dragging) {
@@ -3359,12 +3349,11 @@ public class ReaderService extends AccessibilityService {
                         return true;
                     case MotionEvent.ACTION_UP:
                     case MotionEvent.ACTION_CANCEL:
-                        main.removeCallbacks(longPress);
                         boolean drop = dragging && overDismiss(ev);
                         removeDismissTarget();
                         if (drop) hideButtonForGood();
                         else if (dragging) snapToSide(true);
-                        else if (!longPressed && ev.getAction() == MotionEvent.ACTION_UP && !wokeUp) toggle();
+                        else if (ev.getAction() == MotionEvent.ACTION_UP && !wokeUp) tapButton();
                         fadeSoon();
                         return true;
                     default:
@@ -3578,6 +3567,14 @@ public class ReaderService extends AccessibilityService {
             case "pause":
                 if (sp.isPaused()) sp.resume();
                 else if (sp.isSpeaking()) sp.pause();
+                break;
+            case "play":
+                toggle(); // nothing going on: reads the screen (the log says "button: read")
+                break;
+            case "stop":
+                Logs.d(this, "button: stop");
+                cancelScan();
+                sp.stop();
                 break;
             case "back":
                 sp.skip(-1);
@@ -4077,14 +4074,35 @@ public class ReaderService extends AccessibilityService {
         }
     }
 
+    /** A tap on the button: the shortcuts open (or close, or the panel closes). Reading starts and stops from there. */
+    private void tapButton() {
+        button.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+        if (panel != null) closePanel();
+        else if (fan != null) hideFan();
+        else showFan();
+    }
+
     /**
-     * Hold the button: a fan of round shortcut buttons opens beside it, like a phone's quick ball. The four
-     * are chosen in Controls; "All controls" opens the full panel. Tap anywhere else to close it.
+     * Tap the button: a column of shortcuts opens beside it, like a phone's quick ball. At the top, Read / Pause /
+     * Resume and Stop, as fits what is going on; then the four chosen in Controls; "All controls" opens the full panel.
+     * Tap anywhere else to close it.
      */
     @SuppressLint("ClickableViewAccessibility")
     private void showFan() {
         if (fan != null || button == null) return;
         List<String[]> items = new ArrayList<>(Shortcuts.chosen(this));
+        // Play and pause are always at the top, so "Pause / Resume" is not needed twice.
+        for (int k = items.size() - 1; k >= 0; k--) if (items.get(k)[0].equals("pause")) items.remove(k);
+        Speaker spk = Speaker.get(this);
+        List<String[]> top = new ArrayList<>();
+        if (scanning || placing) top.add(new String[]{"stop", "\u23F9", "Stop"});
+        else if (spk.isSpeaking()) {
+            top.add(new String[]{"pause", "\u23F8", "Pause"});
+            top.add(new String[]{"stop", "\u23F9", "Stop"});
+        } else if (spk.isPaused()) {
+            top.add(new String[]{"pause", "\u25B6", "Resume"});
+            top.add(new String[]{"stop", "\u23F9", "Stop"});
+        } else top.add(new String[]{"play", "\u25B6", "Read this screen"});
         // (Not twice when "That was wrong" is one of the four chosen.)
         boolean wrongChosen = false;
         for (String[] it : items) wrongChosen |= it[0].equals("wrong");
@@ -4097,6 +4115,7 @@ public class ReaderService extends AccessibilityService {
         if (!nowChosen) items.add(new String[]{"now", "\uD83D\uDCCA", nowCard != null ? "Hide what's playing" : "What's playing"});
         items.add(new String[]{"panel", "\u2630", "All controls"});
         items.add(new String[]{"search", "\uD83D\uDD0D", "Search settings"});
+        items.addAll(0, top);
         android.widget.FrameLayout f = new android.widget.FrameLayout(this);
         f.setBackgroundColor(0x33000000);
         f.setOnClickListener(v -> hideFan());
@@ -4145,6 +4164,7 @@ public class ReaderService extends AccessibilityService {
             name.setPadding(Theme.dp(this, Math.round(10 * scale)), 0, 0, 0);
             row.addView(name, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             final String id = it[0];
+            row.setTag(id);
             row.setOnClickListener(v -> {
                 hideFan();
                 runShortcut(id);
@@ -4178,13 +4198,11 @@ public class ReaderService extends AccessibilityService {
             int y = cy - h / 2;
             col.setX(Math.max(0, Math.min(f.getWidth() - w, x)));
             col.setY(Math.max(0, Math.min(f.getHeight() - h, y)));
-            // (For the phone test: where "Read from here" and "That was wrong" are, once placed.)
+            // (For the phone test: where each shortcut is, once placed: "fan play at x,y", "fan here at x,y", ...)
             if (Prefs.testMode(this)) f.post(() -> {
                 for (int k = 0; k < col.getChildCount(); k++) {
                     View row = col.getChildAt(k);
-                    View ball = row instanceof LinearLayout && ((LinearLayout) row).getChildCount() > 0 ? ((LinearLayout) row).getChildAt(0) : null;
-                    String cd = ball == null || ball.getContentDescription() == null ? "" : ball.getContentDescription().toString();
-                    String tag = cd.equals("Read from here") ? "here" : cd.equals("That was wrong") ? "wrong" : null;
+                    String tag = row.getTag() instanceof String ? (String) row.getTag() : null;
                     if (tag == null) continue;
                     int[] at = new int[2];
                     row.getLocationOnScreen(at);

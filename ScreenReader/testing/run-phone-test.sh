@@ -45,7 +45,8 @@ sleep 3
 adb shell settings put secure enabled_accessibility_services $Z/$Z.ReaderService
 adb shell settings put secure accessibility_enabled 1
 
-lines() { wc -l < "$OUT/logcat.txt"; }
+LOGF="$OUT/logcat.txt" # the log being watched
+lines() { wc -l < "$LOGF"; }
 focus() { adb shell dumpsys window | grep -m1 mCurrentFocus; }
 # Makes sure the practice lesson is what's on screen (no system box or other app in front).
 ensure_front() {
@@ -60,7 +61,7 @@ ensure_front() {
   done
   echo "the practice lesson never came to the front: $(focus)"
 }
-after() { tail -n +"$(($2 + 1))" "$OUT/logcat.txt" | grep -c -- "$1"; }
+after() { tail -n +"$(($2 + 1))" "$LOGF" | grep -c -- "$1"; }
 shot() { adb exec-out screencap -p > "$OUT/shots/$1.png" 2>/dev/null || true; }
 mark() { adb shell log -t MOCK "$1"; sleep 1; }
 
@@ -90,16 +91,32 @@ BX=${POS%,*}
 BY=${POS#*,}
 echo "floating button at $BX,$BY"
 tap() { adb shell input tap "$BX" "$BY"; }
-# Taps the button until ZYLENA logs that it was pressed (a tap can land while the phone is busy).
+# Where a shortcut is in the menu the button opens ("fan play at x,y"), logged after line $2; empty if not there.
+fan_at() { tail -n +"$(($2 + 1))" "$LOGF" | grep -o "TEST fan $1 at [0-9]*,[0-9]*" | tail -1 | awk '{print $5}'; }
+# Taps the button to open its menu, then "Read this screen" (read) or "Stop" (stop), until ZYLENA logs it
+# (a tap can land while the phone is busy).
 press() {
-  local want="$1" from n
+  local want="$1" item from n w at
+  item=$([ "$want" = read ] && echo play || echo stop)
   for n in 0 1 2 3; do
     from=$(lines)
     adb shell input tap "$BX" "$((BY + (n % 2 == 0 ? 0 : 40) * (n > 1 ? -1 : 1)))"
+    at=""
     for ((w = 0; w < 6; w++)); do
       sleep 1
-      if (( $(after "button: $want" "$from") > 0 )); then return 0; fi
+      at=$(fan_at "$item" "$from")
+      [ -n "$at" ] && break
     done
+    if [ -n "$at" ]; then
+      adb shell input tap "${at%,*}" "${at#*,}"
+      for ((w = 0; w < 6; w++)); do
+        sleep 1
+        if (( $(after "button: $want" "$from") > 0 )); then return 0; fi
+      done
+    elif (( $(after "shortcuts opened" "$from") > 0 )); then
+      adb shell input tap "$BX" "$BY" # the menu opened without it (reading had just ended or begun): closed again
+      sleep 1
+    fi
     echo "the tap didn't reach ZYLENA's button, trying again"
     ensure_front
   done
@@ -160,7 +177,7 @@ python3 "$ROOT/ScreenReader/testing/check_reading.py" "$OUT/logcat.txt" "$OUT/zy
 RESULT=$?
 cat "$OUT/report.txt"
 
-# Scenario 3: "Read from here": hold the button, tap "Read from here", touch a paragraph in the middle of the screen;
+# Scenario 3: "Read from here": tap the button, tap "Read from here", touch a paragraph in the middle of the screen;
 # reading must start at that paragraph.
 read_from_here() {
   local size W H HERE HX HY from n
@@ -173,7 +190,7 @@ read_from_here() {
   adb logcat -v epoch ZYLENA:I MOCK:I '*:S' > "$OUT/here.txt" &
   local HL=$!
   for n in 0 1 2; do
-    adb shell input swipe "$BX" "$BY" "$BX" "$BY" 900
+    adb shell input tap "$BX" "$BY"
     for ((w = 0; w < 8; w++)); do
       sleep 1
       HERE=$(grep -o "TEST fan here at [0-9]*,[0-9]*" "$OUT/here.txt" | tail -1 | awk '{print $5}')
@@ -225,7 +242,7 @@ that_was_wrong() {
   adb logcat -v epoch ZYLENA:I '*:S' > "$OUT/wrong.txt" &
   local WL=$!
   for n in 0 1 2; do
-    adb shell input swipe "$BX" "$BY" "$BX" "$BY" 900
+    adb shell input tap "$BX" "$BY"
     for ((w = 0; w < 8; w++)); do
       sleep 1
       WR=$(grep -o "TEST fan wrong at [0-9]*,[0-9]*" "$OUT/wrong.txt" | tail -1 | awk '{print $5}')
@@ -250,7 +267,12 @@ that_was_wrong() {
   return 0
 }
 if ! that_was_wrong; then RESULT=1; fi
-adb shell input tap "$BX" "$BY" # stop
+adb logcat -c
+adb logcat -v epoch ZYLENA:I '*:S' > "$OUT/end.txt" &
+ENDL=$!
+LOGF="$OUT/end.txt"
+press stop
+kill $ENDL
 sleep 2
 
 # ZYLENA's own screens, photographed so their look can be checked on a phone (shots/app-*.png). Never changes the result.

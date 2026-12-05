@@ -5,7 +5,7 @@ import android.content.Context;
 import java.util.ArrayList;
 import java.util.List;
 
-/** What the floating button's fan of shortcuts can hold (hold the button to open it). */
+/** What the floating button's fan of shortcuts can hold (tap the button to open it; Read, Pause and Stop are always at the top). */
 final class Shortcuts {
     private Shortcuts() {
     }
@@ -16,7 +16,6 @@ final class Shortcuts {
             {"translate", "🌐", "Translate"},
             {"locate", "◎", "Locate"},
             {"settings", "⚙", "Settings"},
-            {"pause", "⏯", "Pause / Resume"},
             {"back", "⏮", "Back"},
             {"skip", "⏭", "Skip"},
             {"top", "⤒", "From top"},
