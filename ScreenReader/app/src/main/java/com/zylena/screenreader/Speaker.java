@@ -500,6 +500,9 @@ final class Speaker {
 
     private void start(List<TextPrep.Seg> segs, boolean track) {
         curRun = 0;
+        // Sentences recorded ahead are deleted once played; one that came back after it was no longer wanted is cleared here.
+        java.io.File[] old = ctx.getCacheDir().listFiles((dir, name) -> name.startsWith("deep-"));
+        if (old != null) for (java.io.File f : old) if (System.currentTimeMillis() - f.lastModified() > 10 * 60_000L) f.delete();
         partSpan.clear();
         sfxAt.clear();
         sfxNow.clear();
@@ -1612,6 +1615,9 @@ final class Speaker {
         int tries;
         /** Kept in the phone's voice after the tries: not asked again. */
         boolean phoneKept;
+        /** Asked again, not back yet; meanwhile the phone's version is kept in backup, in case the line's turn comes first. */
+        boolean retryPending, useBackup;
+        java.io.File backup;
         /** Where its last word ends in pcm (the room rings on after it), and the mark it ends with (a full stop, a comma…). */
         int speechEnd;
         char endMark;
@@ -1832,9 +1838,10 @@ final class Speaker {
         main.postDelayed(() -> {
             DeepReq x = deepReqs.get(rid);
             if (x == null || x.recorded) return;
+            if (useBackup(x)) return;
             fail(x, "the second voice engine took too long");
             deepTry(rid);
-        }, 15000 + d.text.length() * 60L);
+        }, d.fx == null ? 6000 + d.text.length() * 40L : 15000 + d.text.length() * 60L); // (a plain sentence is short)
     }
 
     /** The first engine began recording a line itself (no second engine): from now it may take only so long. */
@@ -1855,6 +1862,11 @@ final class Speaker {
     private void deepRecorded(String rid, boolean error, String why) {
         DeepReq d = deepReqs.get(rid);
         if (d == null) return;
+        if (d.useBackup) { // asked again, but its turn came first and the phone's version was played
+            d.f.delete();
+            return;
+        }
+        d.retryPending = false;
         if (error) {
             fail(d, why);
         } else {
@@ -1907,43 +1919,72 @@ final class Speaker {
     private boolean phoneMade(DeepReq d, int sr) {
         if (d.voiceObj == null || !d.voiceObj.isNetworkConnectionRequired()) return false;
         Integer usual = onlineRate.get(d.voiceObj.getName());
+        // (Before any piece of it has come back: Google's online voices, "…-x-…-network", come at 48000 Hz.)
+        if (usual == null && d.voiceObj.getName().matches(".*-x-.*-network")) usual = 48000;
         return usual != null && sr < usual;
     }
 
-    /** Made in the phone's voice: asked again (it was too long, or the internet slow for a moment); after two tries, kept. */
+    /**
+     * Made in the phone's voice (the internet was slow for a moment): asked again after a short wait (asked at once, Google answers
+     * again in the phone's voice within milliseconds), twice at most. If the line's turn comes first, the phone's version is played
+     * rather than leaving a silence (see deepTry).
+     */
     private void askAgain(DeepReq d, int got) {
         d.working = false;
         if (d.gen != generation) {
             d.f.delete();
             return;
         }
-        Integer usual = d.voiceObj == null ? null : onlineRate.get(d.voiceObj.getName());
         String t = d.text.length() > 40 ? d.text.substring(0, 40) + "\u2026" : d.text;
-        if (d.tries >= 2 || !d.pre || !synthReady || ttsSynth == null) {
-            // Kept as it is: the phone's voice for this piece.
-            String msg = "\"" + t + "\" (" + d.text.length() + " letters) stayed in the phone's voice (" + got + " Hz; online " + usual + " Hz) after "
-                    + (d.tries + 1) + (d.tries == 0 ? " try" : " tries");
-            Logs.d(ctx, "online voice: " + msg);
-            phoneVoiceAt = System.currentTimeMillis();
-            phoneVoiceCount++;
-            if (phoneVoiceFaultGen != d.gen) {
-                phoneVoiceFaultGen = d.gen;
-                Faults.add(ctx, false, "the online voice dropped to the phone's voice", msg);
-            }
-            d.phoneKept = true;
-            change(d.rid, d);
+        if (d.tries >= 2 || !d.pre || !synthReady || ttsSynth == null || d.reached) {
+            keepPhone(d, got, d.reached && d.tries < 2 ? "its turn had come" : "after " + (d.tries + 1) + (d.tries == 0 ? " try" : " tries"));
             return;
         }
+        java.io.File b = new java.io.File(d.f.getPath() + ".phone");
+        b.delete();
+        d.backup = d.f.renameTo(b) ? b : null;
         d.tries++;
         d.recorded = false;
-        Logs.d(ctx, "online voice: \"" + t + "\" came in the phone's voice (" + got + " Hz), asking again (" + (d.tries + 1) + ")");
-        if (d.voiceObj != null) ttsSynth.setVoice(d.voiceObj);
-        ttsSynth.setSpeechRate(d.rate);
-        ttsSynth.setPitch(d.pitch);
-        if (ttsSynth.synthesizeToFile(d.text, online(d.voiceObj, null, d.rid, d.text.length()), d.f, d.rid) != TextToSpeech.SUCCESS) {
-            fail(d, "the second voice engine refused it");
-            deepTry(d.rid);
+        d.retryPending = true;
+        Logs.d(ctx, "online voice: \"" + t + "\" came in the phone's voice (" + got + " Hz), asking again in a moment (" + (d.tries + 1) + ")");
+        main.postDelayed(() -> {
+            if (d.gen != generation || !d.retryPending || deepReqs.get(d.rid) != d || ttsSynth == null) return;
+            if (d.voiceObj != null) ttsSynth.setVoice(d.voiceObj);
+            ttsSynth.setSpeechRate(d.rate);
+            ttsSynth.setPitch(d.pitch);
+            if (ttsSynth.synthesizeToFile(d.text, online(d.voiceObj, null, d.rid, d.text.length()), d.f, d.rid) != TextToSpeech.SUCCESS
+                    && !useBackup(d)) {
+                fail(d, "the second voice engine refused it");
+                deepTry(d.rid);
+            }
+        }, 1500L * d.tries);
+    }
+
+    /** The phone's version is the one played (logged, and once per reading on the fault list). */
+    private void keepPhone(DeepReq d, int got, String why) {
+        Integer usual = d.voiceObj == null ? null : onlineRate.get(d.voiceObj.getName());
+        String t = d.text.length() > 40 ? d.text.substring(0, 40) + "\u2026" : d.text;
+        String msg = "\"" + t + "\" (" + d.text.length() + " letters) played in the phone's voice (" + (got > 0 ? got + " Hz; " : "")
+                + "online " + (usual == null ? 48000 : usual) + " Hz): " + why;
+        Logs.d(ctx, "online voice: " + msg);
+        phoneVoiceAt = System.currentTimeMillis();
+        phoneVoiceCount++;
+        if (phoneVoiceFaultGen != d.gen) {
+            phoneVoiceFaultGen = d.gen;
+            Faults.add(ctx, false, "the online voice dropped to the phone's voice", msg);
         }
+        d.phoneKept = true;
+        d.retryPending = false;
+        d.recorded = true;
+        change(d.rid, d);
+    }
+
+    /** Asked again and its turn has come (or it took too long): the phone's version kept from before is played. */
+    private boolean useBackup(DeepReq d) {
+        if (!d.retryPending || d.backup == null || !d.backup.exists()) return false;
+        d.useBackup = true;
+        keepPhone(d, 0, "its turn came before the online voice answered again");
+        return true;
     }
 
     /** The first reason a line could not be made is the one kept (for the log). */
@@ -1967,8 +2008,9 @@ final class Speaker {
             float[] stats = new float[7];
             int end = 0;
             try {
-                byte[] b = new byte[(int) d.f.length()];
-                try (java.io.FileInputStream in = new java.io.FileInputStream(d.f)) {
+                java.io.File src = d.useBackup && d.backup != null ? d.backup : d.f;
+                byte[] b = new byte[(int) src.length()];
+                try (java.io.FileInputStream in = new java.io.FileInputStream(src)) {
                     int off = 0, n;
                     while (off < b.length && (n = in.read(b, off, b.length - off)) > 0) off += n;
                 }
@@ -1976,7 +2018,7 @@ final class Speaker {
                 if (w == null || w[3] < 400) throw new java.io.IOException("not a usable recording");
                 sr = w[0];
                 // Made with the phone's voice, not the online one (Google does that now and then): asked again, twice at most.
-                if (!d.phoneKept && phoneMade(d, sr)) {
+                if (!d.phoneKept && !d.useBackup && phoneMade(d, sr)) {
                     final int got = sr;
                     main.post(() -> askAgain(d, got));
                     return;
@@ -1998,6 +2040,7 @@ final class Speaker {
                 out = null;
             }
             d.f.delete();
+            if (d.backup != null) d.backup.delete();
             final short[] o = out;
             final int rate = sr;
             final String er = err;
@@ -2021,7 +2064,14 @@ final class Speaker {
     private void deepTry(String rid) {
         DeepReq d = deepReqs.get(rid);
         if (d == null || !d.reached) return;
-        if (!d.failed && d.pcm == null) return; // still being recorded or changed: it plays as soon as it is ready
+        if (!d.failed && d.pcm == null) { // still being recorded or changed: it plays as soon as it is ready
+            if (d.retryPending && d.backup != null) { // asked again: a moment's grace, then the phone's version, not silence
+                main.postDelayed(() -> {
+                    if (deepReqs.get(rid) == d && d.pcm == null && d.retryPending) useBackup(d);
+                }, 700);
+            }
+            return;
+        }
         deepReqs.remove(rid);
         if (d.gen != generation) {
             d.f.delete();
@@ -2180,7 +2230,10 @@ final class Speaker {
     private void stopDeep() {
         deepHold = false;
         deepHeld.clear();
-        for (DeepReq d : deepReqs.values()) d.f.delete();
+        for (DeepReq d : deepReqs.values()) {
+            d.f.delete();
+            if (d.backup != null) d.backup.delete();
+        }
         deepReqs.clear();
         if (ttsSynth != null && synthReady) ttsSynth.stop();
         if (deepFinishTask != null) main.removeCallbacks(deepFinishTask);
