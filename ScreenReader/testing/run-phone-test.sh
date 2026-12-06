@@ -275,6 +275,28 @@ press stop
 kill $ENDL
 sleep 2
 
+# Save audio's .m4a: the phone's encoder must keep all of the sound (one phone's kept a quarter and the file came out chopped).
+aac_check() {
+  local w
+  adb logcat -c
+  adb logcat -v epoch ZYLENA:I '*:S' > "$OUT/aac.txt" &
+  local AL=$!
+  adb shell am start -W -n $Z/.MainActivity --activity-clear-top --activity-single-top --ez aac_test true > /dev/null 2>&1
+  for ((w = 0; w < 60; w++)); do
+    grep -q "TEST aac test:" "$OUT/aac.txt" && break
+    sleep 1
+  done
+  kill $AL
+  grep "TEST aac test:" "$OUT/aac.txt" | sed 's/^/  /'
+  if grep "TEST aac test:" "$OUT/aac.txt" | grep -q "FAIL" || ! grep -q "TEST aac test:" "$OUT/aac.txt"; then
+    echo "save audio encoder: FAIL"
+    return 1
+  fi
+  echo "save audio encoder: PASS"
+  return 0
+}
+if ! aac_check; then RESULT=1; fi
+
 # ZYLENA's own screens, photographed so their look can be checked on a phone (shots/app-*.png). Never changes the result.
 app_screens() {
   local size W H

@@ -102,6 +102,48 @@ final class Audio {
         }
     }
 
+    /**
+     * The phone test: 20 seconds of a tone, at the two rates the phone's voices make (24000 and 48000), into .m4a files; "ok" when
+     * the encoder kept all of it, else why not.
+     */
+    static String selfTest(Context c) {
+        StringBuilder out = new StringBuilder();
+        for (int rate : new int[]{24000, 48000}) {
+            File dir = c.getCacheDir(), pcm = new File(dir, "aac-test.pcm"), m4a = new File(dir, "aac-test.m4a");
+            try {
+                short[] tone = new short[rate * 20];
+                for (int i = 0; i < tone.length; i++) {
+                    double t = (double) i / rate;
+                    tone[i] = (short) (9000 * Math.sin(2 * Math.PI * 220 * t) * (0.6 + 0.4 * Math.sin(2 * Math.PI * 3 * t)));
+                }
+                try (OutputStream o = new FileOutputStream(pcm)) {
+                    write(o, tone);
+                }
+                long t0 = System.currentTimeMillis();
+                aac(pcm, rate, m4a);
+                android.media.MediaExtractor ex = new android.media.MediaExtractor();
+                ex.setDataSource(m4a.getPath());
+                ex.selectTrack(0);
+                long last = 0;
+                while (ex.getSampleTime() >= 0) {
+                    last = ex.getSampleTime();
+                    ex.advance();
+                }
+                ex.release();
+                float secs = last / 1e6f;
+                boolean whole = secs > 19.5f;
+                out.append(out.length() > 0 ? "; " : "").append(whole ? "ok" : "FAIL").append(String.format(Locale.US,
+                        " at %d Hz (%.1f s of 20 in the file, %d ms)", rate, secs, System.currentTimeMillis() - t0));
+            } catch (Throwable e) {
+                out.append(out.length() > 0 ? "; " : "").append("FAIL at ").append(rate).append(" Hz: ").append(e);
+            } finally {
+                pcm.delete();
+                m4a.delete();
+            }
+        }
+        return out.toString();
+    }
+
     /** Puts the file in Downloads/ZYLENA (in ZYLENA's Music folder before Android 10); head goes first when given. */
     private static String keep(Context c, String name, String mime, File body, byte[] head) throws Exception {
         if (Build.VERSION.SDK_INT >= 29) {
@@ -126,27 +168,32 @@ final class Audio {
         return out.getAbsolutePath();
     }
 
-    /** Mono 16-bit sound (little-endian, as Android holds it) into an .m4a file, AAC at 64 kbit/s, with the phone's encoder. */
+    /**
+     * Mono 16-bit sound (little-endian, as Android holds it) into an .m4a file, AAC at 64 kbit/s, with the phone's encoder. It is
+     * given one AAC frame (1024 samples) at a time and everything it has made is taken each time round: given 8192 samples at once,
+     * a phone's encoder kept only the first part of each and the file came out chopped, a quarter as long. If it still loses sound,
+     * this fails and a .wav is saved instead.
+     */
     private static void aac(File pcm, int rate, File out) throws Exception {
         android.media.MediaFormat fmt = android.media.MediaFormat.createAudioFormat(android.media.MediaFormat.MIMETYPE_AUDIO_AAC, rate, 1);
         fmt.setInteger(android.media.MediaFormat.KEY_AAC_PROFILE, android.media.MediaCodecInfo.CodecProfileLevel.AACObjectLC);
         fmt.setInteger(android.media.MediaFormat.KEY_BIT_RATE, 64000);
-        fmt.setInteger(android.media.MediaFormat.KEY_MAX_INPUT_SIZE, 16384);
         android.media.MediaCodec enc = android.media.MediaCodec.createEncoderByType(android.media.MediaFormat.MIMETYPE_AUDIO_AAC);
         android.media.MediaMuxer mux = null;
         boolean muxing = false;
+        long frames = 0, made = 0;
         try (InputStream in = new java.io.BufferedInputStream(new FileInputStream(pcm), 1 << 16)) {
             enc.configure(fmt, null, null, android.media.MediaCodec.CONFIGURE_FLAG_ENCODE);
             enc.start();
             mux = new android.media.MediaMuxer(out.getPath(), android.media.MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
             android.media.MediaCodec.BufferInfo info = new android.media.MediaCodec.BufferInfo();
-            byte[] buf = new byte[16384];
-            long frames = 0;
+            byte[] buf = new byte[2048]; // one AAC frame
             int track = -1;
-            boolean inDone = false;
-            while (true) {
+            boolean inDone = false, outDone = false;
+            long idle = 0;
+            while (!outDone) {
                 if (!inDone) {
-                    int ix = enc.dequeueInputBuffer(10_000);
+                    int ix = enc.dequeueInputBuffer(5_000);
                     if (ix >= 0) {
                         ByteBuffer ib = enc.getInputBuffer(ix);
                         ib.clear();
@@ -164,24 +211,38 @@ final class Audio {
                         }
                     }
                 }
-                int ox = enc.dequeueOutputBuffer(info, 10_000);
-                if (ox == android.media.MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
-                    track = mux.addTrack(enc.getOutputFormat());
-                    mux.start();
-                    muxing = true;
-                } else if (ox >= 0) {
-                    ByteBuffer ob = enc.getOutputBuffer(ox);
-                    if ((info.flags & android.media.MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0) info.size = 0;
-                    if (info.size > 0 && muxing && ob != null) {
-                        ob.position(info.offset);
-                        ob.limit(info.offset + info.size);
-                        mux.writeSampleData(track, ob, info);
+                // Everything the encoder has ready is taken now (one at a time, it fell behind and held up the input).
+                while (true) {
+                    int ox = enc.dequeueOutputBuffer(info, inDone ? 10_000 : 0);
+                    if (ox == android.media.MediaCodec.INFO_TRY_AGAIN_LATER) {
+                        if (inDone && ++idle > 300) throw new Exception("the encoder stopped answering");
+                        break;
                     }
-                    enc.releaseOutputBuffer(ox, false);
-                    if ((info.flags & android.media.MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) break;
+                    idle = 0;
+                    if (ox == android.media.MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                        track = mux.addTrack(enc.getOutputFormat());
+                        mux.start();
+                        muxing = true;
+                    } else if (ox >= 0) {
+                        ByteBuffer ob = enc.getOutputBuffer(ox);
+                        if ((info.flags & android.media.MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0) info.size = 0;
+                        if (info.size > 0 && muxing && ob != null) {
+                            ob.position(info.offset);
+                            ob.limit(info.offset + info.size);
+                            mux.writeSampleData(track, ob, info);
+                            made++;
+                        }
+                        enc.releaseOutputBuffer(ox, false);
+                        if ((info.flags & android.media.MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
+                            outDone = true;
+                            break;
+                        }
+                    }
                 }
             }
             if (!muxing) throw new Exception("the encoder gave no sound");
+            // Each AAC frame is 1024 samples: far fewer than were given means sound was lost.
+            if (made * 1024 < frames * 97 / 100) throw new Exception("the encoder lost sound (" + made * 1024 + " of " + frames + " samples)");
         } finally {
             try {
                 enc.stop();
@@ -191,9 +252,9 @@ final class Audio {
             if (mux != null) {
                 try {
                     if (muxing) mux.stop();
-                } finally {
-                    mux.release();
+                } catch (Exception ignored) {
                 }
+                mux.release();
             }
         }
     }

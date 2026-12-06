@@ -132,6 +132,13 @@ public class MainActivity extends Activity {
             showTab(askedTab);
             pages.get(askedTab).scrollTo(0, 0);
         }
+        if (in != null && in.getBooleanExtra("aac_test", false)) {
+            in.removeExtra("aac_test");
+            if (Prefs.testMode(this)) {
+                final android.content.Context app = getApplicationContext();
+                new Thread(() -> Logs.t(app, "aac test: " + Audio.selfTest(app)), "zylena-aac-test").start();
+            }
+        }
         if (in != null && in.getBooleanExtra("play_sample", false)) {
             in.removeExtra("play_sample");
             if (Prefs.testMode(this)) Speaker.get(this).speakText(SAMPLE);
