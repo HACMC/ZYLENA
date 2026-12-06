@@ -437,6 +437,25 @@ final class VoiceFx {
         return out;
     }
 
+    /**
+     * How loud the words of a recording are, the silences between them left out (a short sentence with long silences around it
+     * is not softer than a long one): the average over the 20-millisecond stretches that are speech. 0 when there are none.
+     */
+    static float speechLoudness(short[] pcm, int rate) {
+        int w = Math.max(1, rate / 50);
+        double floor = 0.02 * 32768 * 0.02 * 32768, sum = 0;
+        long count = 0;
+        for (int s = 0; s + w <= pcm.length; s += w) {
+            double e = 0;
+            for (int i = s; i < s + w; i++) e += (double) pcm[i] * pcm[i];
+            if (e / w > floor) {
+                sum += e;
+                count += w;
+            }
+        }
+        return count == 0 ? 0f : (float) (Math.sqrt(sum / count) / 32768);
+    }
+
     private static final int[] COMBS = {1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617}, ALLPASSES = {556, 441, 341, 225};
 
     /**

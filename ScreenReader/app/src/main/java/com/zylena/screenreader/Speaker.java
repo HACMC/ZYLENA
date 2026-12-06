@@ -1961,6 +1961,37 @@ final class Speaker {
         return pcm;
     }
 
+    /** How loud the online voice's words have been so far (their usual loudness, silences left out); 0 before the first. */
+    private volatile float plainLoud;
+
+    /**
+     * A sentence recorded ahead with no effect is brought to the loudness of the sentences before it (the storyteller's and the
+     * Bible voice's alike): Google's voices come back louder or softer from one sentence to the next, and the phone's voice when
+     * it stands in is louder or softer again, so the reading went up and down. Only gently (0.6 to 1.8 times), and never so
+     * loud that it is cut. Returns how much it was turned up or down. online: in the online voice, so it counts towards the
+     * usual loudness (the phone's voice standing in does not).
+     */
+    private float evenOut(short[] pcm, int sr, boolean online) {
+        float now = VoiceFx.speechLoudness(pcm, sr);
+        if (now <= 0) return 1f;
+        float usual = plainLoud;
+        if (online) plainLoud = usual <= 0 ? now : usual * 0.8f + now * 0.2f;
+        if (usual <= 0) return 1f;
+        float gain = Math.max(0.6f, Math.min(1.8f, usual / now));
+        int peak = 1;
+        for (short v : pcm) peak = Math.max(peak, Math.abs(v));
+        gain = Math.min(gain, Math.max(1f, 31000f / peak)); // (turned up only as far as its loudest sound allows)
+        if (Math.abs(gain - 1f) < 0.05f) return 1f;
+        for (int i = 0; i < pcm.length; i++) pcm[i] = (short) Math.max(-32768, Math.min(32767, Math.round(pcm[i] * gain)));
+        return gain;
+    }
+
+    /** For the log: how much a sentence recorded ahead was turned up or down to match the ones before it. */
+    private static String evenNote(float[] st) {
+        if (st == null || st[2] <= 0 || Math.abs(st[2] - 1f) < 0.05f) return "";
+        return String.format(java.util.Locale.US, ", turned %s %.1fx to match", st[2] > 1f ? "up" : "down", st[2] > 1f ? st[2] : 1f / st[2]);
+    }
+
     /** The recording is in a lower sound quality than this online voice comes at: Google made it with the phone's voice. */
     private boolean phoneMade(DeepReq d, int sr) {
         if (d.voiceObj == null || !d.voiceObj.isNetworkConnectionRequired()) return false;
@@ -2075,6 +2106,7 @@ final class Speaker {
                     pcm = mono;
                 }
                 out = d.fx == null ? plainSpan(pcm, sr, stats) : VoiceFx.process(pcm, sr, d.fx, d.fx.level, d.fx.presence, stats);
+                if (d.fx == null) stats[2] = evenOut(out, sr, !d.phoneKept && !d.useBackup);
                 // The silence the voice puts before the first word is taken off (all but a breath), so the voice comes in at once.
                 int from = Math.max(0, (int) stats[5] - sr * 30 / 1000);
                 end = stats[6] > stats[5] ? (int) stats[6] - from : out.length - from;
@@ -2220,7 +2252,8 @@ final class Speaker {
             deepTracks.add(tr);
             tr.play();
             Logs.d(ctx, (d.fx == null ? "ahead: " : "voice fx: ") + fxName(d) + ", " + Math.round(frames * 1000f / sr) + " ms, " + sr + " Hz, voice " + d.voice
-                    + (d.pre ? " (recorded ahead)" : "") + (d.tries > 0 ? " (asked " + (d.tries + 1) + " times)" : "") + (d.fx == null ? "" : levels(d.stats)));
+                    + (d.pre ? " (recorded ahead)" : "") + (d.tries > 0 ? " (asked " + (d.tries + 1) + " times)" : "")
+                    + (d.fx == null ? evenNote(d.stats) : levels(d.stats)));
             // The track is let go once all of it has been heard, the room ringing on after the last word too.
             main.postDelayed(() -> {
                 if (!deepTracks.remove(tr)) return; // stopped meanwhile, and let go of then
