@@ -1240,7 +1240,8 @@ final class Speaker {
             // A short breath between paragraphs, a little longer around a heading. The online voice already
             // waits a moment before each piece, so it gets no extra breath between paragraphs.
             boolean head = s.heading || runs.get(i - 1).heading;
-            boolean online = used != null && used.isNetworkConnectionRequired();
+            // (Recorded ahead, the online voice's own wait is cut off with its silence: the whole pause is given here.)
+            boolean online = used != null && used.isNetworkConnectionRequired() && !(Prefs.flag(ctx, "record_ahead", true) && !Prefs.testMode(ctx));
             // The pauses are the user's (Voice > Pauses); the online voice's own wait before each piece counts toward them.
             long want = (long) ((head ? Prefs.pauseHeading(ctx) : Prefs.pauseParagraph(ctx)) * 1000);
             long breath = online ? Math.max(0, want - 300) : want;
