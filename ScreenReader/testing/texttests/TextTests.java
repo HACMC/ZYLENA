@@ -751,6 +751,20 @@ public class TextTests {
         }
         check("hapon (afternoon) is not a foreigner", Persona.ofAccent("Dumating si Mia kaninang hapon.").isEmpty(), Persona.ofAccent("Dumating si Mia kaninang hapon."));
         check("isang Hapones is a foreigner", "us".equals(Persona.ofAccent("Si Kenji ay isang Hapones.")), Persona.ofAccent("Si Kenji ay isang Hapones."));
+        {
+            // The 2.56 log: these paragraphs (324 and 267 letters) were said by Google with the phone's voice; given in short pieces
+            // at sentence ends (or a comma) they stay online.
+            String[] longOnes = {"Mula nang mangyari ang Pagkahulog, ang mga tao ay nagkaroon ng hilig na piliin ang pansamantalang kasiyahan ng kasalanan sa halip na ang walang hanggang buhay na iniaalok ni Jesus. Alam ng Diyos ang malungkot na katotohanang ito, ngunit sa kabila nito ay patuloy Niya tayong minamahal at kumikilos para sa ating kaligtasan.",
+                    "Sa gayunding paraan, patuloy na nakikipag-ugnayan ang Diyos sa atin ngayon. Kaya makatuwirang asahan na magsasalita ang Diyos sa Kaniyang bayan sa mga huling araw ng kasaysayan ng daigdig, tulad ng Kaniyang pakikipag-usap sa Kaniyang bayan noong mga nakaraang siglo."};
+            for (String t : longOnes) {
+                java.util.List<String> ps = TextPrep.pieces(t, TextPrep.ONLINE_PIECE, TextPrep.ONLINE_PIECE);
+                boolean shortEnough = ps.size() >= 2;
+                for (String x : ps) shortEnough &= x.length() <= 240 && ".,;:!?".indexOf(x.charAt(x.length() - 1)) >= 0;
+                check("a long paragraph goes to the online voice in short pieces cut at a stop", shortEnough && String.join(" ", ps).equals(t), ps.toString());
+            }
+            String shortOne = "Sa pamamagitan ng Kaniyang mga propeta, laging ipinahahayag ng Panginoon ang Kaniyang mga gagawin.";
+            check("a short paragraph stays one piece", TextPrep.pieces(shortOne, TextPrep.ONLINE_PIECE, TextPrep.ONLINE_PIECE).size() == 1, "");
+        }
 
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) System.exit(1);

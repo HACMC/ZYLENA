@@ -2096,4 +2096,46 @@ final class TextPrep {
         if ("\"\u201D\u2019')".indexOf(c) >= 0 && t.length() > 1 && ".!?…,;:-\u2013\u2014".indexOf(t.charAt(t.length() - 2)) >= 0) return t;
         return (".!?…,;:".indexOf(c) >= 0) ? t : t + ".";
     }
+
+    /**
+     * The most letters an online voice is given at once. Google says a longer piece with the phone's own voice, not the online one
+     * (the owner's log: paragraphs of 267, 287 and 324 letters came back in the phone's voice, the shorter ones online).
+     */
+    static final int ONLINE_PIECE = 170;
+
+    /**
+     * Text cut at its sentences into pieces of about first letters, then about rest letters each (up to 1.3 times that; a piece
+     * with no sentence end, semicolon or comma near there is left whole). Short text is one piece.
+     */
+    static java.util.List<String> pieces(String text, int first, int rest) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        String t = text.trim();
+        while (true) {
+            int max = out.isEmpty() ? first : rest;
+            if (t.length() <= max * 13 / 10) break;
+            int cut = cutNear(t, max);
+            if (cut <= 0) break;
+            out.add(t.substring(0, cut).trim());
+            t = t.substring(cut).trim();
+        }
+        if (!t.isEmpty()) out.add(t);
+        return out;
+    }
+
+    /** Where to cut near max letters: after the end of a sentence, else after ; or :, else after a comma; -1 if there is none. */
+    private static int cutNear(String t, int max) {
+        int lo = max / 3, hi = Math.min(t.length() - 1, max * 13 / 10); // (a sentence end a little early beats a comma)
+        for (String marks : new String[]{".!?", ";:", ","}) {
+            int best = -1;
+            for (int i = lo; i <= hi; i++) {
+                if (marks.indexOf(t.charAt(i)) < 0) continue;
+                int j = i + 1;
+                while (j < t.length() && "\"'\u201D\u2019\u00BB)]".indexOf(t.charAt(j)) >= 0) j++;
+                if (j >= t.length() || !Character.isWhitespace(t.charAt(j))) continue; // "5:17", "Mr.Smith": not a stop
+                if (best < 0 || Math.abs(j - max) < Math.abs(best - max)) best = j;
+            }
+            if (best > 0) return best;
+        }
+        return -1;
+    }
 }

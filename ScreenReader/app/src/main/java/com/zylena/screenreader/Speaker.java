@@ -1300,6 +1300,22 @@ final class Speaker {
             if (at == k) parts.add(at++, new String[]{"", pt[1], pt[2], pt[3]});
             k = at - 1;
         }
+        // An online voice is given a long paragraph a few sentences at a time: Google says a piece over about 250 letters with the
+        // phone's own voice instead (see TextPrep.ONLINE_PIECE). (God's, Jesus's and the characters' lines are cut in prepareDeep.)
+        if (used != null && used.isNetworkConnectionRequired()) {
+            for (int k = 0; k < parts.size(); k++) {
+                String[] pt = parts.get(k);
+                if (pt[0].length() <= TextPrep.ONLINE_PIECE * 13 / 10 || Cast.isCode(Cast.voice(pt[3]))) continue;
+                List<String> bits = TextPrep.pieces(pt[0], TextPrep.ONLINE_PIECE, TextPrep.ONLINE_PIECE);
+                if (bits.size() < 2) continue;
+                parts.remove(k);
+                for (int b = 0; b < bits.size(); b++) {
+                    boolean end = b == bits.size() - 1;
+                    parts.add(k + b, new String[]{bits.get(b), pt[1], end ? pt[2] : "", pt[3], end && pt.length > 4 ? pt[4] : ""});
+                }
+                k += bits.size() - 1;
+            }
+        }
         // The sound effect of a sentence like "...," she answered with a laugh: it plays at the narration, after the character's words.
         if (!s.sfx.isEmpty()) {
             int at = 0;
@@ -1679,38 +1695,11 @@ final class Speaker {
 
     /**
      * A long line cut at its sentences into pieces: the first one short, so it is recorded in a moment, the next ones longer
-     * (each is recorded while the one before it plays). A short line is one piece.
+     * (each is recorded while the one before it plays). A short line is one piece. For an online voice every piece is short:
+     * Google says a long piece (over about 250 letters) with the phone's own voice instead.
      */
-    static List<String> deepPieces(String text) {
-        List<String> out = new ArrayList<>();
-        String t = text.trim();
-        while (true) {
-            int max = out.isEmpty() ? FIRST_PIECE : PIECE;
-            if (t.length() <= max * 13 / 10) break;
-            int cut = cutNear(t, max);
-            if (cut <= 0) break;
-            out.add(t.substring(0, cut).trim());
-            t = t.substring(cut).trim();
-        }
-        if (!t.isEmpty()) out.add(t);
-        return out;
-    }
-
-    /** Where to cut near max letters: after the end of a sentence, else after ; or :, else after a comma; -1 if there is none. */
-    private static int cutNear(String t, int max) {
-        int lo = max / 2, hi = Math.min(t.length() - 1, max * 13 / 10);
-        for (String marks : new String[]{".!?", ";:", ","}) {
-            int best = -1;
-            for (int i = lo; i <= hi; i++) {
-                if (marks.indexOf(t.charAt(i)) < 0) continue;
-                int j = i + 1;
-                while (j < t.length() && "\"'\u201D\u2019\u00BB)]".indexOf(t.charAt(j)) >= 0) j++;
-                if (j >= t.length() || !Character.isWhitespace(t.charAt(j))) continue; // "5:17", "Mr.Smith": not a stop
-                if (best < 0 || Math.abs(j - max) < Math.abs(best - max)) best = j;
-            }
-            if (best > 0) return best;
-        }
-        return -1;
+    static List<String> deepPieces(String text, boolean online) {
+        return online ? TextPrep.pieces(text, TextPrep.ONLINE_PIECE, TextPrep.ONLINE_PIECE) : TextPrep.pieces(text, FIRST_PIECE, PIECE);
     }
 
     /**
@@ -1729,7 +1718,7 @@ final class Speaker {
             } catch (Exception ignored) {
             }
         }
-        List<String> pieces = deepPieces(text);
+        List<String> pieces = deepPieces(text, v != null && v.isNetworkConnectionRequired());
         DeepReq first = null, prev = null;
         for (int c = 0; c < pieces.size(); c++) {
             DeepReq d = new DeepReq();
@@ -2621,16 +2610,13 @@ final class Speaker {
     private volatile int phoneVoiceCount, phoneVoiceFaultGen = -1;
 
     /**
-     * An online voice waits longer for the internet (10 s, tried again twice) before Google gives up and says it with the voice on
-     * the phone, which the owner does not like: a slow moment of the connection no longer changes the voice.
+     * Notes which voice a piece goes to, so that a piece Google says with the phone's own voice instead of the online one is
+     * caught (see madeAt). (Asking Google to wait longer for the internet did not help: it is the long pieces it says offline.)
      */
     private android.os.Bundle online(Voice v, android.os.Bundle how, String id, int letters) {
         if (v == null || !v.isNetworkConnectionRequired()) return how;
-        android.os.Bundle b = how == null ? new android.os.Bundle() : new android.os.Bundle(how);
-        b.putString(TextToSpeech.Engine.KEY_FEATURE_NETWORK_TIMEOUT_MS, "10000");
-        b.putString(TextToSpeech.Engine.KEY_FEATURE_NETWORK_RETRIES_COUNT, "2");
         if (id != null) pieceVoice.put(id, v.getName() + "|" + letters);
-        return b;
+        return how;
     }
 
     /**
@@ -2652,7 +2638,7 @@ final class Speaker {
         phoneVoiceCount++;
         // (With how long the piece was: if it is always the long ones, it is a limit of the online voice, not the internet.)
         String msg = "Google read " + id + " (" + letters + " letters) with the phone's voice (" + rate + " Hz; online it is " + usual
-                + " Hz): the internet was too slow, or the piece too long for the online voice";
+                + " Hz): the piece was too long for the online voice, or the internet too slow";
         Logs.d(ctx, "online voice: " + msg);
         int gen = generation;
         if (phoneVoiceFaultGen != gen) {
