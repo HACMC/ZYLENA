@@ -1834,10 +1834,18 @@ final class Speaker {
             d.slot = new Slot();
             r.add(d.slot);
         }
-        if (d.pre) {
+        if (d.pre && ownClock) {
+            // Only pauses before it since the last line ZYLENA played: its turn is when they are over, timed here (the voice
+            // app's queue can be held up behind a slow recording; it held a 10-second silence).
+            ownClock = false;
+            final String rid = d.rid;
+            main.postDelayed(() -> deepMarker(rid, false, ""), Math.max(0, ownDue - android.os.SystemClock.uptimeMillis()));
+        } else if (d.pre) {
             // Recorded (or being recorded) by the second engine: this marks its place among what the first engine says.
+            toEngine();
             tts.playSilentUtterance(10, TextToSpeech.QUEUE_ADD, d.rid);
         } else {
+            toEngine();
             recordNow(d);
         }
     }
@@ -1956,9 +1964,7 @@ final class Speaker {
     /** The recording is in a lower sound quality than this online voice comes at: Google made it with the phone's voice. */
     private boolean phoneMade(DeepReq d, int sr) {
         if (d.voiceObj == null || !d.voiceObj.isNetworkConnectionRequired()) return false;
-        Integer usual = onlineRate.get(d.voiceObj.getName());
-        // (Before any piece of it has come back: Google's online voices, "…-x-…-network", come at 48000 Hz.)
-        if (usual == null && d.voiceObj.getName().matches(".*-x-.*-network")) usual = 48000;
+        Integer usual = usualRate(d.voiceObj.getName());
         return usual != null && sr < usual;
     }
 
@@ -2000,7 +2006,7 @@ final class Speaker {
 
     /** The phone's version is the one played (logged, and once per reading on the fault list). */
     private void keepPhone(DeepReq d, int got, String why) {
-        Integer usual = d.voiceObj == null ? null : onlineRate.get(d.voiceObj.getName());
+        Integer usual = d.voiceObj == null ? null : usualRate(d.voiceObj.getName());
         String t = d.text.length() > 40 ? d.text.substring(0, 40) + "\u2026" : d.text;
         String msg = "\"" + t + "\" (" + d.text.length() + " letters) played in the phone's voice (" + (got > 0 ? got + " Hz; " : "")
                 + "online " + (usual == null ? 48000 : usual) + " Hz): " + why;
@@ -2177,7 +2183,7 @@ final class Speaker {
             d.slot.gain = Math.min(1f, d.loud);
             tts.synthesizeToFile(words.toString(), online(d.voiceObj, null, d.id, words.length()), d.slot.wav, d.id);
         } else sayOut(words.toString(), how, d.id);
-        releaseHeld(d.gen);
+        releaseHeld(d.gen, false);
     }
 
     /** For the log: how loud the recording was, how much it was turned up or down, and how much the peaks had to be held in. */
@@ -2239,7 +2245,7 @@ final class Speaker {
                     nextPiece(next);
                     return;
                 }
-                releaseHeld(gen);
+                releaseHeld(gen, true);
                 if (last) allDone(gen);
             };
             main.postDelayed(deepFinishTask, Math.max(0, goOn));
@@ -2250,12 +2256,18 @@ final class Speaker {
         }
     }
 
-    /** What waited for God's words is given to the voice now, and the runs after it follow. */
-    private void releaseHeld(int gen) {
+    /**
+     * What waited for God's words is given to the voice now, and the runs after it follow. engineFree: ZYLENA has just played
+     * them itself and the voice app has nothing of ours left to say, so the pauses that come next, up to the next line recorded
+     * ahead, are timed by ZYLENA (see ownClock).
+     */
+    private void releaseHeld(int gen, boolean engineFree) {
         if (gen != generation) return;
         List<Runnable> h = new ArrayList<>(deepHeld);
         deepHeld.clear();
         deepHold = false;
+        ownClock = engineFree && rec == null;
+        ownDue = android.os.SystemClock.uptimeMillis();
         for (int x = 0; x < h.size(); x++) {
             if (deepHold) deepHeld.add(h.get(x)); // another of God's sayings in the same paragraph: the rest waits for it
             else h.get(x).run();
@@ -2268,6 +2280,7 @@ final class Speaker {
     }
 
     private void stopDeep() {
+        ownClock = false;
         stopVoiceWait();
         deepHold = false;
         deepHeld.clear();
@@ -2781,6 +2794,17 @@ final class Speaker {
     private final java.util.Map<String, String> pieceVoice = new java.util.concurrent.ConcurrentHashMap<>();
     /** The sound quality each online voice comes at (48000 Hz for Google's); the phone's own voice comes lower. */
     private final java.util.Map<String, Integer> onlineRate = new java.util.concurrent.ConcurrentHashMap<>();
+    /**
+     * The sound quality this online voice comes at. Before any piece of it has come back, Google's online voices
+     * ("…-x-…-network") are known to come at 48000 Hz: the first piece of a reading, made in the phone's voice at 24000 Hz,
+     * was taken as the online voice's own quality and not asked again.
+     */
+    private Integer usualRate(String name) {
+        Integer usual = onlineRate.get(name);
+        if (usual == null && name.matches(".*-x-.*-network")) usual = 48000;
+        return usual;
+    }
+
     private volatile long phoneVoiceAt;
     private volatile int phoneVoiceCount, phoneVoiceFaultGen = -1;
 
@@ -2803,7 +2827,7 @@ final class Speaker {
         String got = id == null ? null : pieceVoice.remove(id);
         if (got == null || rate <= 0) return;
         String name = got.substring(0, got.lastIndexOf('|')), letters = got.substring(got.lastIndexOf('|') + 1);
-        Integer usual = onlineRate.get(name);
+        Integer usual = usualRate(name);
         if (usual == null || rate > usual) {
             onlineRate.put(name, rate);
             return;
@@ -2893,6 +2917,7 @@ final class Speaker {
         List<Slot> r = rec;
         how = online(lastSet, how, id, text.length());
         if (r == null) {
+            toEngine();
             tts.speak(text, TextToSpeech.QUEUE_ADD, how, id);
             return;
         }
@@ -2911,14 +2936,34 @@ final class Speaker {
             Slot sl = new Slot();
             sl.silence = ms;
             r.add(sl);
+        } else if (ownClock) {
+            ownDue = Math.max(ownDue, android.os.SystemClock.uptimeMillis()) + ms; // (queued a while later: counted from now)
+            return;
         }
         tts.playSilentUtterance(r != null ? 5 : ms, TextToSpeech.QUEUE_ADD, id);
+    }
+
+    /**
+     * Pauses timed by ZYLENA rather than by the voice app: right after ZYLENA has played a line itself, the voice app has
+     * nothing of ours to say, so the pauses up to the next line recorded ahead are counted here (ownDue: when they are over),
+     * and that line's turn does not wait behind a recording the voice app is still busy with.
+     */
+    private boolean ownClock;
+    private long ownDue;
+
+    /** Something the voice app itself says comes next: the pauses counted so far are given to it first, then it keeps the time. */
+    private void toEngine() {
+        if (!ownClock) return;
+        ownClock = false;
+        long left = ownDue - android.os.SystemClock.uptimeMillis();
+        if (left > 20) tts.playSilentUtterance(left, TextToSpeech.QUEUE_ADD, generation + ":-1");
     }
 
     /** The reading is held while a sound effect plays; while saving, the sound goes into the file. */
     private void sfxOut(long hold, String id) {
         List<Slot> r = rec;
         if (r == null) {
+            toEngine();
             tts.playSilentUtterance(hold, TextToSpeech.QUEUE_ADD, id);
             return;
         }
@@ -2968,7 +3013,7 @@ final class Speaker {
                 nextPiece(next);
                 return;
             }
-            releaseHeld(gen);
+            releaseHeld(gen, false);
             if (last) allDone(gen);
         };
         main.post(deepFinishTask);
