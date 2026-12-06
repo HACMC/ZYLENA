@@ -2517,12 +2517,14 @@ final class Speaker {
 
     /**
      * Google's voices come in pairs: "...-network" (online, sounds better) and "...-local" (on the phone).
-     * With internet and "Use internet" on: the online one; otherwise the one on the phone.
+     * With "Online voice" and "Use internet" on: always the online one (the owner is never without internet: Wi-Fi, else mobile
+     * data). Choosing the phone's voice whenever Android had not yet checked a connection (a moment while Wi-Fi hands over to data)
+     * made the voice change for a whole page; with no internet at all Google itself says it with the phone's voice.
      */
     private Voice twin(Voice v, List<Voice> all) {
         if (v == null) return null;
         String n = v.getName();
-        boolean on = Prefs.onlineVoice(ctx) && Net.online(ctx);
+        boolean on = Prefs.onlineVoice(ctx) && Prefs.useInternet(ctx);
         String want = on && n.endsWith("-local") ? n.substring(0, n.length() - 6) + "-network"
                 : !on && n.endsWith("-network") ? n.substring(0, n.length() - 8) + "-local" : null;
         if (want == null) return v;
