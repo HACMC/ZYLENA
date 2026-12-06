@@ -262,6 +262,44 @@ final class Speaker {
         noticeUp = false;
     }
 
+    private Runnable voiceWait;
+    private boolean voiceWaitUp;
+
+    /**
+     * A line's turn has come and its sound is not ready yet (the online voice is still making it, or is being asked again): after a
+     * second of silence, a note says so and counts the seconds, so the silence is not a mystery. Gone as soon as it plays.
+     */
+    private void waitingFor(DeepReq d) {
+        if (voiceWait != null || rec != null) return; // (saving shows its own note)
+        final long since = android.os.SystemClock.elapsedRealtime();
+        voiceWait = new Runnable() {
+            @Override
+            public void run() {
+                if (voiceWait != this) return;
+                if (d.gen != generation || d.pcm != null || deepReqs.get(d.rid) != d) {
+                    stopVoiceWait();
+                    return;
+                }
+                long sec = (android.os.SystemClock.elapsedRealtime() - since) / 1000;
+                String what = d.fx == null ? "the online voice" : d.fx.name.startsWith("jesus") ? "Jesus's voice"
+                        : d.fx.name.startsWith("deep") || d.fx.name.startsWith("spirit") ? "God's voice" : "the character's voice";
+                String note = d.retryPending ? "Internet slow, asking " + what + " again\u2026 " + sec + " s"
+                        : "Getting " + what + " ready\u2026 " + sec + " s";
+                if (notice != null) notice.show(note);
+                voiceWaitUp = true;
+                main.postDelayed(this, 1000);
+            }
+        };
+        main.postDelayed(voiceWait, 1000);
+    }
+
+    private void stopVoiceWait() {
+        if (voiceWait != null) main.removeCallbacks(voiceWait);
+        voiceWait = null;
+        if (voiceWaitUp && notice != null) notice.show(null);
+        voiceWaitUp = false;
+    }
+
     private android.media.ToneGenerator toner;
 
     private void tick() {
@@ -2065,6 +2103,7 @@ final class Speaker {
         DeepReq d = deepReqs.get(rid);
         if (d == null || !d.reached) return;
         if (!d.failed && d.pcm == null) { // still being recorded or changed: it plays as soon as it is ready
+            waitingFor(d);
             if (d.retryPending && d.backup != null) { // asked again: a moment's grace, then the phone's version, not silence
                 main.postDelayed(() -> {
                     if (deepReqs.get(rid) == d && d.pcm == null && d.retryPending) useBackup(d);
@@ -2073,6 +2112,7 @@ final class Speaker {
             return;
         }
         deepReqs.remove(rid);
+        stopVoiceWait();
         if (d.gen != generation) {
             d.f.delete();
             return;
@@ -2228,6 +2268,7 @@ final class Speaker {
     }
 
     private void stopDeep() {
+        stopVoiceWait();
         deepHold = false;
         deepHeld.clear();
         for (DeepReq d : deepReqs.values()) {
