@@ -3956,8 +3956,10 @@ public class ReaderService extends AccessibilityService {
             t.append("Said as: ").append(n.tone).append('\n');
             t.append("Kind of text: ").append(n.kind).append('\n');
             t.append(n.levels).append('\n');
-            if (n.total > 0) t.append("Part ").append(n.run + 1).append(" of ").append(n.total);
+            if (n.total > 0) t.append("Part ").append(n.run + 1).append(" of ").append(n.total).append('\n');
         }
+        String fell = sp.phoneVoiceNote();
+        if (!fell.isEmpty()) t.append("Online voice: ").append(fell);
         nowText.setText(t.toString().trim());
     }
 

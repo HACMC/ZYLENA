@@ -821,6 +821,11 @@ final class Speaker {
                     }
 
                     @Override
+                    public void onBeginSynthesis(String id, int rate, int format, int channels) {
+                        madeAt(id, rate);
+                    }
+
+                    @Override
                     public void onRangeStart(String id, int start, int end, int frame) {
                         try {
                             float[] sp = partSpan.get(id);
@@ -1645,6 +1650,11 @@ final class Speaker {
                 }
 
                 @Override
+                public void onBeginSynthesis(String id, int rate, int format, int channels) {
+                    madeAt(id, rate);
+                }
+
+                @Override
                 public void onDone(String id) {
                     main.post(() -> deepRecorded(id, false, ""));
                 }
@@ -1748,7 +1758,7 @@ final class Speaker {
                 ttsSynth.setVoice(v);
                 ttsSynth.setSpeechRate(rate);
                 ttsSynth.setPitch(pitch);
-                if (ttsSynth.synthesizeToFile(d.text, null, d.f, d.rid) != TextToSpeech.SUCCESS) fail(d, "the second voice engine refused it");
+                if (ttsSynth.synthesizeToFile(d.text, online(v, null, d.rid, d.text.length()), d.f, d.rid) != TextToSpeech.SUCCESS) fail(d, "the second voice engine refused it");
             }
         }
         if (pieces.size() > 1) Logs.d(ctx, "voice fx: a long line (" + text.length() + " letters) is recorded in " + pieces.size() + " pieces");
@@ -1795,7 +1805,7 @@ final class Speaker {
         }
         tts.setSpeechRate(d.rate);
         tts.setPitch(d.pitch);
-        if (tts.synthesizeToFile(d.text, null, d.f, d.rid) != TextToSpeech.SUCCESS) {
+        if (tts.synthesizeToFile(d.text, online(d.voiceObj, null, d.rid, d.text.length()), d.f, d.rid) != TextToSpeech.SUCCESS) {
             fail(d, "the voice refused to record it");
             d.reached = true;
             final String rid = d.rid;
@@ -2005,7 +2015,7 @@ final class Speaker {
         if (r != null && d.slot != null) { // saving: in the line's own place
             d.slot.wav = nextSaveFile();
             d.slot.gain = Math.min(1f, d.loud);
-            tts.synthesizeToFile(words.toString(), null, d.slot.wav, d.id);
+            tts.synthesizeToFile(words.toString(), online(d.voiceObj, null, d.id, words.length()), d.slot.wav, d.id);
         } else sayOut(words.toString(), how, d.id);
         releaseHeld(d.gen);
     }
@@ -2599,6 +2609,64 @@ final class Speaker {
         return "Voice " + code.toUpperCase(Locale.ROOT) + gender;
     }
 
+    // ------------------------------------------------------------ the online voice, kept online
+
+    /** Which voice each piece was given to, until the voice app starts making it (to tell the online voice from the phone's). */
+    private final java.util.Map<String, String> pieceVoice = new java.util.concurrent.ConcurrentHashMap<>();
+    /** The sound quality each online voice comes at (48000 Hz for Google's); the phone's own voice comes lower. */
+    private final java.util.Map<String, Integer> onlineRate = new java.util.concurrent.ConcurrentHashMap<>();
+    private volatile long phoneVoiceAt;
+    private volatile int phoneVoiceCount, phoneVoiceFaultGen = -1;
+
+    /**
+     * An online voice waits longer for the internet (10 s, tried again twice) before Google gives up and says it with the voice on
+     * the phone, which the owner does not like: a slow moment of the connection no longer changes the voice.
+     */
+    private android.os.Bundle online(Voice v, android.os.Bundle how, String id, int letters) {
+        if (v == null || !v.isNetworkConnectionRequired()) return how;
+        android.os.Bundle b = how == null ? new android.os.Bundle() : new android.os.Bundle(how);
+        b.putString(TextToSpeech.Engine.KEY_FEATURE_NETWORK_TIMEOUT_MS, "10000");
+        b.putString(TextToSpeech.Engine.KEY_FEATURE_NETWORK_RETRIES_COUNT, "2");
+        if (id != null) pieceVoice.put(id, v.getName() + "|" + letters);
+        return b;
+    }
+
+    /**
+     * The voice app began making a piece, at this sound quality. An online voice's piece at a lower quality than that voice
+     * comes at was made by the phone's own voice (Google fell back to it: the internet was too slow): noted in the log, and once
+     * per reading on the fault list.
+     */
+    private void madeAt(String id, int rate) {
+        String got = id == null ? null : pieceVoice.remove(id);
+        if (got == null || rate <= 0) return;
+        String name = got.substring(0, got.lastIndexOf('|')), letters = got.substring(got.lastIndexOf('|') + 1);
+        Integer usual = onlineRate.get(name);
+        if (usual == null || rate > usual) {
+            onlineRate.put(name, rate);
+            return;
+        }
+        if (rate >= usual) return;
+        phoneVoiceAt = System.currentTimeMillis();
+        phoneVoiceCount++;
+        // (With how long the piece was: if it is always the long ones, it is a limit of the online voice, not the internet.)
+        String msg = "Google read " + id + " (" + letters + " letters) with the phone's voice (" + rate + " Hz; online it is " + usual
+                + " Hz): the internet was too slow, or the piece too long for the online voice";
+        Logs.d(ctx, "online voice: " + msg);
+        int gen = generation;
+        if (phoneVoiceFaultGen != gen) {
+            phoneVoiceFaultGen = gen;
+            Faults.add(ctx, false, "the online voice dropped to the phone's voice", msg);
+        }
+    }
+
+    /** For What's playing: how many pieces the phone's voice said in place of the online one, and how long ago the last was. */
+    String phoneVoiceNote() {
+        if (phoneVoiceCount == 0) return "";
+        long ago = (System.currentTimeMillis() - phoneVoiceAt) / 1000;
+        return phoneVoiceCount + (phoneVoiceCount == 1 ? " piece" : " pieces") + " in the phone's voice (slow internet), the last "
+                + (ago < 60 ? ago + " s" : ago / 60 + " min") + " ago";
+    }
+
     // ------------------------------------------------------------ save as audio
 
     /**
@@ -2659,6 +2727,7 @@ final class Speaker {
     /** The phone's voice says it, or, while saving, makes it into a file in its place. */
     private void sayOut(String text, android.os.Bundle how, String id) {
         List<Slot> r = rec;
+        how = online(lastSet, how, id, text.length());
         if (r == null) {
             tts.speak(text, TextToSpeech.QUEUE_ADD, how, id);
             return;
@@ -2668,7 +2737,7 @@ final class Speaker {
         // (A file is made at full loudness: how loud it is meant to be is put in when the pieces are joined.)
         if (how != null) sl.gain = how.getFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1f);
         r.add(sl);
-        if (tts.synthesizeToFile(text, null, sl.wav, id) != TextToSpeech.SUCCESS) Logs.d(ctx, "saving audio: the voice refused " + id);
+        if (tts.synthesizeToFile(text, how, sl.wav, id) != TextToSpeech.SUCCESS) Logs.d(ctx, "saving audio: the voice refused " + id);
     }
 
     /** A pause. While saving it is written into the file, and the voice goes straight on. */
