@@ -1300,9 +1300,12 @@ final class Speaker {
             if (at == k) parts.add(at++, new String[]{"", pt[1], pt[2], pt[3]});
             k = at - 1;
         }
+        // Record ahead: every line in an online voice is made ahead by the second engine and played by ZYLENA itself, sentence after
+        // sentence with a reader's pauses (see prepareDeep). Without it, the phone's voice plays each piece as it comes.
+        final boolean ahead = !Prefs.testMode(ctx) && Prefs.flag(ctx, "record_ahead", true);
         // An online voice is given a long paragraph a few sentences at a time: Google says a piece over about 250 letters with the
-        // phone's own voice instead (see TextPrep.ONLINE_PIECE). (God's, Jesus's and the characters' lines are cut in prepareDeep.)
-        if (used != null && used.isNetworkConnectionRequired()) {
+        // phone's own voice instead (see TextPrep.ONLINE_PIECE). (Recorded ahead, the lines are cut in prepareDeep.)
+        if (!ahead && used != null && used.isNetworkConnectionRequired()) {
             for (int k = 0; k < parts.size(); k++) {
                 String[] pt = parts.get(k);
                 if (pt[0].length() <= TextPrep.ONLINE_PIECE * 13 / 10 || Cast.isCode(Cast.voice(pt[3]))) continue;
@@ -1480,7 +1483,11 @@ final class Speaker {
             final int run = i, part = k;
             final String fl2 = lang;
             // God's, Jesus's or a character's own voice: recorded now, in pieces, by the second engine (see prepareDeep).
-            final DeepReq deep = fx != null ? prepareDeep(say, id, fr, fp, fl * fx.vol, run, part, lastPart, gen, fx) : null;
+            // The storyteller's and the Bible voice's lines too, in an online voice, when recording ahead: no effect on them, only
+            // played seamlessly, and asked again when Google sends one back in the phone's voice.
+            final boolean plainAhead = fx == null && ahead && !say.trim().isEmpty() && lastSet != null && lastSet.isNetworkConnectionRequired();
+            final DeepReq deep = fx != null ? prepareDeep(say, id, fr, fp, fl * fx.vol, run, part, lastPart, gen, fx)
+                    : plainAhead ? prepareDeep(say, id, fr, fp, fl, run, part, lastPart, gen, null) : null;
             Runnable emit = () -> {
                 if (gen != generation || tts == null) return;
                 if (breath) silenceOut(change, gen + ":-1");
@@ -1600,6 +1607,10 @@ final class Speaker {
         DeepReq next;
         /** Saving to a file: its place in the saved reading. */
         Slot slot;
+        /** How many times it was asked again because Google made it with the phone's voice instead of the online one. */
+        int tries;
+        /** Kept in the phone's voice after the tries: not asked again. */
+        boolean phoneKept;
         /** Where its last word ends in pcm (the room rings on after it), and the mark it ends with (a full stop, a comma…). */
         int speechEnd;
         char endMark;
@@ -1872,6 +1883,68 @@ final class Speaker {
         deepTry(rid);
     }
 
+    private static String fxName(DeepReq d) {
+        return d.fx == null ? "plain" : d.fx.name;
+    }
+
+    /**
+     * A line recorded ahead with no effect (the storyteller, the Bible voice): only where its words begin and end are found
+     * (stats[5], stats[6], as VoiceFx gives them), so the silence the voice puts before and after them is left out and the pauses
+     * between sentences are ZYLENA's own. The sound itself is as the voice made it.
+     */
+    private static short[] plainSpan(short[] pcm, int sr, float[] stats) {
+        final int quiet = 262; // as VoiceFx: far above the voice's own silence, below its softest sounds
+        int first = -1, last = -1;
+        for (int i = 0; i < pcm.length && first < 0; i++) if (Math.abs(pcm[i]) > quiet) first = i;
+        for (int i = pcm.length - 1; i >= 0 && last < 0; i--) if (Math.abs(pcm[i]) > quiet) last = i;
+        stats[5] = first < 0 ? 0 : first;
+        stats[6] = last < 0 ? pcm.length : last + 1;
+        return pcm;
+    }
+
+    /** The recording is in a lower sound quality than this online voice comes at: Google made it with the phone's voice. */
+    private boolean phoneMade(DeepReq d, int sr) {
+        if (d.voiceObj == null || !d.voiceObj.isNetworkConnectionRequired()) return false;
+        Integer usual = onlineRate.get(d.voiceObj.getName());
+        return usual != null && sr < usual;
+    }
+
+    /** Made in the phone's voice: asked again (it was too long, or the internet slow for a moment); after two tries, kept. */
+    private void askAgain(DeepReq d, int got) {
+        d.working = false;
+        if (d.gen != generation) {
+            d.f.delete();
+            return;
+        }
+        Integer usual = d.voiceObj == null ? null : onlineRate.get(d.voiceObj.getName());
+        String t = d.text.length() > 40 ? d.text.substring(0, 40) + "\u2026" : d.text;
+        if (d.tries >= 2 || !d.pre || !synthReady || ttsSynth == null) {
+            // Kept as it is: the phone's voice for this piece.
+            String msg = "\"" + t + "\" (" + d.text.length() + " letters) stayed in the phone's voice (" + got + " Hz; online " + usual + " Hz) after "
+                    + (d.tries + 1) + (d.tries == 0 ? " try" : " tries");
+            Logs.d(ctx, "online voice: " + msg);
+            phoneVoiceAt = System.currentTimeMillis();
+            phoneVoiceCount++;
+            if (phoneVoiceFaultGen != d.gen) {
+                phoneVoiceFaultGen = d.gen;
+                Faults.add(ctx, false, "the online voice dropped to the phone's voice", msg);
+            }
+            d.phoneKept = true;
+            change(d.rid, d);
+            return;
+        }
+        d.tries++;
+        d.recorded = false;
+        Logs.d(ctx, "online voice: \"" + t + "\" came in the phone's voice (" + got + " Hz), asking again (" + (d.tries + 1) + ")");
+        if (d.voiceObj != null) ttsSynth.setVoice(d.voiceObj);
+        ttsSynth.setSpeechRate(d.rate);
+        ttsSynth.setPitch(d.pitch);
+        if (ttsSynth.synthesizeToFile(d.text, online(d.voiceObj, null, d.rid, d.text.length()), d.f, d.rid) != TextToSpeech.SUCCESS) {
+            fail(d, "the second voice engine refused it");
+            deepTry(d.rid);
+        }
+    }
+
     /** The first reason a line could not be made is the one kept (for the log). */
     private static void fail(DeepReq d, String why) {
         if (d.failed) return;
@@ -1901,6 +1974,12 @@ final class Speaker {
                 int[] w = wavInfo(b);
                 if (w == null || w[3] < 400) throw new java.io.IOException("not a usable recording");
                 sr = w[0];
+                // Made with the phone's voice, not the online one (Google does that now and then): asked again, twice at most.
+                if (!d.phoneKept && phoneMade(d, sr)) {
+                    final int got = sr;
+                    main.post(() -> askAgain(d, got));
+                    return;
+                }
                 short[] pcm = new short[w[3] / 2];
                 java.nio.ByteBuffer.wrap(b, w[2], w[3]).order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(pcm);
                 if (w[1] == 2) { // mono
@@ -1908,7 +1987,7 @@ final class Speaker {
                     for (int i = 0; i < mono.length; i++) mono[i] = (short) ((pcm[2 * i] + pcm[2 * i + 1]) / 2);
                     pcm = mono;
                 }
-                out = VoiceFx.process(pcm, sr, d.fx, d.fx.level, d.fx.presence, stats);
+                out = d.fx == null ? plainSpan(pcm, sr, stats) : VoiceFx.process(pcm, sr, d.fx, d.fx.level, d.fx.presence, stats);
                 // The silence the voice puts before the first word is taken off (all but a breath), so the voice comes in at once.
                 int from = Math.max(0, (int) stats[5] - sr * 30 / 1000);
                 end = stats[6] > stats[5] ? (int) stats[6] - from : out.length - from;
@@ -1970,7 +2049,7 @@ final class Speaker {
                 ? "it was still being recorded ahead (" + (d.recordedAt == 0 ? "?" : String.format(Locale.US, "%.1f s more", (d.recordedAt - d.reachedAt) / 1000f)) + ")"
                 : "it was still being changed into its voice";
         String t = d.text.length() > 40 ? d.text.substring(0, 40) + "\u2026" : d.text;
-        String msg = String.format(Locale.US, "%.1f s of silence before \"%s\" (%s): %s", wait / 1000f, t, d.fx.name, why);
+        String msg = String.format(Locale.US, "%.1f s of silence before \"%s\" (%s): %s", wait / 1000f, t, fxName(d), why);
         Logs.d(ctx, "pause check: " + msg);
         if (wait >= 3000) Faults.add(ctx, false, "a long pause", msg);
     }
@@ -1989,15 +2068,16 @@ final class Speaker {
         }
         Logs.d(ctx, "voice fx: the sound could not be made, reading it the ordinary way" + (d.why.isEmpty() ? "" : " (" + d.why + ")")
                 + (d.voice.isEmpty() ? "" : ", voice " + d.voice) + ", " + words.length() + " letters");
-        Faults.add(ctx, false, "a voice effect failed (" + d.fx.name + "), read in the ordinary voice instead",
+        Faults.add(ctx, false, (d.fx == null ? "a line recorded ahead failed" : "a voice effect failed (" + d.fx.name + ")") + ", read in the ordinary voice instead",
                 (d.why.isEmpty() ? "" : "why: " + d.why + "\n") + "words: " + (words.length() > 200 ? words.substring(0, 200) + "\u2026" : words));
         // (What was queued meanwhile may have given the first engine another voice.)
         if (d.voiceObj != null) {
             tts.setVoice(d.voiceObj);
             lastSet = d.voiceObj;
         }
-        tts.setSpeechRate(d.rate * d.fx.pf);
-        tts.setPitch(d.pitch * d.fx.pf);
+        float pf = d.fx == null ? 1f : d.fx.pf;
+        tts.setSpeechRate(d.rate * pf);
+        tts.setPitch(d.pitch * pf);
         android.os.Bundle how = new android.os.Bundle();
         how.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, d.loud);
         List<Slot> r = rec;
@@ -2042,8 +2122,8 @@ final class Speaker {
             }
             deepTracks.add(tr);
             tr.play();
-            Logs.d(ctx, "voice fx: " + d.fx.name + ", " + Math.round(frames * 1000f / sr) + " ms, " + sr + " Hz, voice " + d.voice
-                    + (d.pre ? " (recorded ahead)" : "") + levels(d.stats));
+            Logs.d(ctx, (d.fx == null ? "ahead: " : "voice fx: ") + fxName(d) + ", " + Math.round(frames * 1000f / sr) + " ms, " + sr + " Hz, voice " + d.voice
+                    + (d.pre ? " (recorded ahead)" : "") + (d.tries > 0 ? " (asked " + (d.tries + 1) + " times)" : "") + (d.fx == null ? "" : levels(d.stats)));
             // The track is let go once all of it has been heard, the room ringing on after the last word too.
             main.postDelayed(() -> {
                 if (!deepTracks.remove(tr)) return; // stopped meanwhile, and let go of then
@@ -2634,6 +2714,7 @@ final class Speaker {
             return;
         }
         if (rate >= usual) return;
+        if (id.startsWith("deep:")) return; // recorded ahead: it is asked again before it is played (askAgain)
         phoneVoiceAt = System.currentTimeMillis();
         phoneVoiceCount++;
         // (With how long the piece was: if it is always the long ones, it is a limit of the online voice, not the internet.)

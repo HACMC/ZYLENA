@@ -856,6 +856,10 @@ public class MainActivity extends Activity {
                     refresh();
                 });
         Ui.add(n, onlineVoiceRow.view);
+        Ui.add(n, flagRow(R.drawable.ic_download, "Record ahead",
+                "The online voice makes the next sentences while one is read, and ZYLENA plays them one after another with a reader's "
+                        + "pauses: no waiting between sentences, and a sentence Google sends back in the phone's voice is asked for again. "
+                        + "Off: the voice reads each piece as it comes.", "record_ahead", true));
         aiRow = Ui.nav(this, R.drawable.ic_translate, "AI storyteller translation (free key)", "", this::editAiKey);
         Ui.add(n, aiRow.view);
         styleRow = Ui.nav(this, R.drawable.ic_translate, "Tagalog translation style", "", this::pickTagStyle);
