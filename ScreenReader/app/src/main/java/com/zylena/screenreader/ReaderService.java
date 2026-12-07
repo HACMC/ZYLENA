@@ -550,6 +550,7 @@ public class ReaderService extends AccessibilityService {
     private void readScreen(int tries) {
         int gen = tries == 0 ? ++readGen : readGen;
         if (tries == 0) {
+            turnedTo = false;
             early = false;
             earlyRead = null;
             screenAsIs = false;
@@ -2656,6 +2657,10 @@ public class ReaderService extends AccessibilityService {
         if (!Prefs.resume(this)) return 0;
         LinkedList<String> list = marks.get(pkg);
         if (list == null) return 0;
+        if (turnedTo) { // reading went on to this page by itself: from its top (a place kept from another day skipped its title)
+            list.removeIf(m -> lines.contains(m));
+            return 0;
+        }
         for (String m : list) {
             int i = lines.indexOf(m);
             if (i >= 0) return i;
@@ -2704,8 +2709,12 @@ public class ReaderService extends AccessibilityService {
 
     private long staleFinishUntil;
 
+    /** The page on screen was turned to by reading going on (not started by the user): it is read from its top. */
+    private boolean turnedTo;
+
     /** The page just turned to: scan it and read it from the top. */
     private void readTurnedPage() {
+        turnedTo = true;
         hidePanel();
         Runnable asItIs = () -> snapshot(ok -> {
             if (!ok || segs.isEmpty()) {
