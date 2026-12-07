@@ -1595,6 +1595,52 @@ public class ReaderService extends AccessibilityService {
         return first.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.getId());
     }
 
+    /**
+     * The first paragraph the scan found (or the second: the first can be a title outside the scrolling area) shows in the upper
+     * half of the scrolling area: the page is at its top (checkTop then makes sure from the picture). Looked for inside the
+     * scrolling area only, so a title fixed above it, on screen all the time, is not taken for the top.
+     */
+    private boolean firstParagraphShows(AccessibilityNodeInfo root) {
+        List<String> ls = lines;
+        if (ls == null || ls.isEmpty()) return false;
+        for (int k = 0; k < Math.min(2, ls.size()); k++) if (shows(root, ls.get(k))) return true;
+        return false;
+    }
+
+    private boolean shows(AccessibilityNodeInfo root, String line) {
+        String want = norm(line);
+        if (want.length() < 6) return false;
+        if (want.length() > 40) want = want.substring(0, 40);
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        java.util.ArrayDeque<AccessibilityNodeInfo> todo = new java.util.ArrayDeque<>();
+        todo.add(root);
+        Rect b = new Rect();
+        int visited = 0;
+        while (!todo.isEmpty() && visited++ < 3000) {
+            AccessibilityNodeInfo n = todo.poll();
+            String t = ScreenText.ownText(n);
+            if (t.length() >= 6 && n.isVisibleToUser() && norm(t).startsWith(want)) {
+                n.getBoundsInScreen(b);
+                return b.top >= 0 && b.top < dm.heightPixels / 2;
+            }
+            for (int i = 0; i < n.getChildCount(); i++) {
+                AccessibilityNodeInfo c = n.getChild(i);
+                if (c != null) todo.add(c);
+            }
+        }
+        return false;
+    }
+
+    /** Letters and digits only, in lower case (the text as read and as on screen differ in spaces and marks). */
+    private static String norm(String t) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < t.length(); i++) {
+            char c = t.charAt(i);
+            if (Character.isLetterOrDigit(c)) sb.append(Character.toLowerCase(c));
+        }
+        return sb.toString();
+    }
+
     private static AccessibilityNodeInfo firstText(AccessibilityNodeInfo n, int depth) {
         if (n == null || depth > 25) return null;
         CharSequence t = n.getText();
@@ -1625,6 +1671,10 @@ public class ReaderService extends AccessibilityService {
             // A page that holds all its text at once (EGW Writings' book view): its first paragraph is asked to show itself,
             // which brings the page to its top in one go.
             if (n == 0 && showFirst(list)) return 3;
+            // The page's first paragraph (as the scan found it) is on screen: that is the top, reading can start. On a long page
+            // (EGW Writings, 191 paragraphs) each scroll-up took about a second, and after the leap to the top another 20
+            // seconds went by scrolling up until the app stopped.
+            if (scanned && firstParagraphShows(list)) return 4; // (after this page's scan: before it, the lines are another page's)
             // Every few scroll-ups: the same paragraph in the same place means the page stopped moving (EGW
             // Writings kept saying "scroll up" at the top, and 80 scroll-ups held up reading for seconds).
             if (n % 6 == 0 && root != null) {
@@ -1757,6 +1807,11 @@ public class ReaderService extends AccessibilityService {
 
     private void toTopNext(int gen, int n, int refused, int result, Runnable then) {
         if (gen != scanGen) return;
+        if (result == 4) {
+            Logs.d(this, "whole page: the first paragraph is on screen" + (n > 0 ? " after " + n + " scroll-ups" : "") + ", reading");
+            main.postDelayed(() -> checkTop(gen, 0, then), 120);
+            return;
+        }
         if (result == 3) {
             Logs.d(this, "whole page: jumped straight to the top");
             topJumped = true;
