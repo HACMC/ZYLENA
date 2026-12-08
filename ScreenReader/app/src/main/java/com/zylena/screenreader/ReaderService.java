@@ -78,6 +78,7 @@ public class ReaderService extends AccessibilityService {
         }
         if (verses == null) verses = new VerseStore(this);
         Bible.source = verses;
+        loadMarks();
         if (Prefs.readVerses(this) || Prefs.translate(this)) verses.warmUp();
         Prefs.applyLists(this);
         controls = new Controls(this);
@@ -551,6 +552,7 @@ public class ReaderService extends AccessibilityService {
         int gen = tries == 0 ? ++readGen : readGen;
         if (tries == 0) {
             turnedTo = false;
+            resumeNote = null;
             early = false;
             earlyRead = null;
             screenAsIs = false;
@@ -601,6 +603,7 @@ public class ReaderService extends AccessibilityService {
             int start = resumeLine();
             if (start > 0) Logs.d(this, "resuming at line " + start + ": " + Logs.snip(lines.get(start)));
             speakFrom(start);
+            showResumeNote();
         });
     }
 
@@ -2144,6 +2147,7 @@ public class ReaderService extends AccessibilityService {
             placing = false;
             if (gen != scanGen) return;
             hideBanner();
+            showResumeNote();
             // The first paragraph is already in place, before the voice starts.
             held(() -> {
                 if (gen == scanGen) Speaker.get(this).speak(from, true);
@@ -2176,6 +2180,7 @@ public class ReaderService extends AccessibilityService {
             Logs.d(this, "whole page: a long page, reading starts while it goes to the paragraph");
             placing = false;
             hideBanner();
+            showResumeNote();
             Speaker.get(this).speak(from, true);
         } else if (back && start == 0) toTop(gen, 0, place);
         else place.run();
@@ -2713,14 +2718,72 @@ public class ReaderService extends AccessibilityService {
         LinkedList<String> list = marks.get(pkg);
         if (list == null) return 0;
         if (turnedTo) { // reading went on to this page by itself: from its top (a place kept from another day skipped its title)
-            list.removeIf(m -> lines.contains(m));
+            if (list.removeIf(m -> lines.contains(m))) saveMarks();
             return 0;
         }
         for (String m : list) {
             int i = lines.indexOf(m);
-            if (i >= 0) return i;
+            if (i < 0) continue;
+            // One paragraph back: what was heard last before falling asleep or stopping is heard again, so the story is
+            // picked up where it was left, not a step past it.
+            int from = Math.max(0, i - 1);
+            Logs.d(this, "continuing where reading stopped: paragraph " + (i + 1) + " of " + lines.size() + ", from one before it");
+            resumeNote = "Continuing from paragraph " + (from + 1) + " of " + lines.size();
+            return from;
         }
         return 0;
+    }
+
+    /** Where reading goes on from, shown for a few seconds once the voice starts (null: from the top). */
+    private String resumeNote;
+
+    /** The voice is starting: where it goes on from is shown for a few seconds, so it is clear it did not start over. */
+    private void showResumeNote() {
+        String note = resumeNote;
+        resumeNote = null;
+        if (note == null) return;
+        showBanner(note);
+        main.postDelayed(() -> {
+            if (banner != null && note.contentEquals(banner.getText())) hideBanner();
+        }, 4000);
+    }
+
+    // ---- Where reading stopped, kept on the phone: still there after a restart, after ZYLENA was turned off, or after the
+    // phone closed it in the night ----
+
+    private static final String MARKS_KEY = "reading_marks";
+
+    /** The places kept on the phone are taken back (once, when ZYLENA starts). */
+    private void loadMarks() {
+        try {
+            String raw = getSharedPreferences("zylena_reader", MODE_PRIVATE).getString(MARKS_KEY, "");
+            if (raw.isEmpty()) return;
+            org.json.JSONObject o = new org.json.JSONObject(raw);
+            for (java.util.Iterator<String> it = o.keys(); it.hasNext(); ) {
+                String app = it.next();
+                org.json.JSONArray a = o.getJSONArray(app);
+                LinkedList<String> list = new LinkedList<>();
+                for (int i = 0; i < a.length(); i++) list.add(a.getString(i));
+                if (!list.isEmpty() && !marks.containsKey(app)) marks.put(app, list);
+            }
+        } catch (Exception e) {
+            Logs.d(this, "the places where reading stopped could not be read back: " + e);
+        }
+    }
+
+    /** The places where reading stopped are written to the phone (each time one changes). */
+    private void saveMarks() {
+        try {
+            org.json.JSONObject o = new org.json.JSONObject();
+            for (Map.Entry<String, LinkedList<String>> e : marks.entrySet()) {
+                if (e.getValue().isEmpty()) continue;
+                org.json.JSONArray a = new org.json.JSONArray();
+                for (String m : e.getValue()) a.put(m);
+                o.put(e.getKey(), a);
+            }
+            getSharedPreferences("zylena_reader", MODE_PRIVATE).edit().putString(MARKS_KEY, o.toString()).apply();
+        } catch (Exception ignored) {
+        }
     }
 
     // ---- The next page is turned to and scanned while the last paragraph is still being read ----
@@ -2738,7 +2801,7 @@ public class ReaderService extends AccessibilityService {
         if (root == null || !String.valueOf(root.getPackageName()).equals(pkg)) return;
         // This page is as good as read: next time it starts from the top again.
         LinkedList<String> list = marks.get(pkg);
-        if (list != null) list.removeIf(m -> lines.contains(m));
+        if (list != null && list.removeIf(m -> lines.contains(m))) saveMarks();
         early = true;
         if (!nextPage(root)) {
             early = false; // the last page: the voice just finishes
@@ -2812,6 +2875,7 @@ public class ReaderService extends AccessibilityService {
         list.removeIf(m -> lines.contains(m));
         list.addFirst(lines.get(first));
         while (list.size() > 8) list.removeLast();
+        saveMarks();
         highlight(first);
         Logs.t(this, "reading line " + first + ": " + Logs.snip(lines.get(first)));
         if (scanned && goingUp) {
@@ -2849,7 +2913,7 @@ public class ReaderService extends AccessibilityService {
         }
         // Read to the end: next time this screen starts from the top again.
         LinkedList<String> list = marks.get(pkg);
-        if (list != null) list.removeIf(m -> lines.contains(m));
+        if (list != null && list.removeIf(m -> lines.contains(m))) saveMarks();
         currentLine = -1;
         highlight(-1);
         if (scanned) finishScannedPage();
@@ -4361,7 +4425,7 @@ public class ReaderService extends AccessibilityService {
         scanPkg = "";
         // From the top: forget where reading stopped on this page.
         LinkedList<String> list = marks.get(pkg);
-        if (list != null && lines != null) list.removeIf(m -> lines.contains(m));
+        if (list != null && lines != null && list.removeIf(m -> lines.contains(m))) saveMarks();
         currentLine = -1;
         main.postDelayed(this::readScreen, 300); // the panel goes away first
     }

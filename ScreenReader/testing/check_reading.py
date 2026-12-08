@@ -194,8 +194,9 @@ def main(path, own=None):
             if not any('scanned already' in m for m in zpart):
                 fails.append(f'{name}: scanned the page again instead of going on')
             before = [x for x in reads if markers[n - 1][0] <= x[0] < ts]
-            if before and seq and seq[0] != (before[-1][1], before[-1][2]):
-                fails.append(f'{name}: went on at p{seq[0][0]}#{seq[0][1]}, not where it stopped '
+            # (It goes on one paragraph back from where it stopped, or there when that was the page's first.)
+            if before and seq and not (seq[0][0] == before[-1][1] and before[-1][2] - 1 <= seq[0][1] <= before[-1][2]):
+                fails.append(f'{name}: went on at p{seq[0][0]}#{seq[0][1]}, not where it stopped or one before '
                              f'(p{before[-1][1]}#{before[-1][2]})')
             later = set(seq) | {(p, i) for _, p, i in before}
             missing = [k for k in sorted(texts) if k[0] >= 1 and k not in later]
