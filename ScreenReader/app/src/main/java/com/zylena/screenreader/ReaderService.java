@@ -2271,6 +2271,11 @@ public class ReaderService extends AccessibilityService {
             } else if (first == last && bottomSeen(sh, r)) {
                 visBottom = r.bottom;
                 visTop = r.bottom - (bottom - top);
+                // Its top is still hidden above: the scan's height can be short (the paragraph was cut by the screen's edge
+                // when it was measured), so it is taken to start at least a third of a screen higher. The page goes past it,
+                // and the next look, with its top in sight, puts it in place. (Going back a paragraph to continue left one
+                // with its first lines under the title bar.)
+                if (bottom - top <= room && r.top <= sh.view.top + Theme.dp(this, 4)) visTop = Math.min(visTop, r.top - room / 3);
             }
         }
         int move;
