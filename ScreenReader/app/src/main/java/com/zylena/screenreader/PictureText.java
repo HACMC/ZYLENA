@@ -56,22 +56,9 @@ final class PictureText {
                 final com.google.mlkit.vision.text.TextRecognizer rec = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
                 rec.process(InputImage.fromBitmap(soft, 0))
                         .addOnSuccessListener(text -> {
-                            List<Text.TextBlock> blocks = new ArrayList<>(text.getTextBlocks());
-                            // Top to bottom, then left to right, the way a person reads a page.
-                            blocks.sort((a, b) -> {
-                                Rect ra = a.getBoundingBox(), rb = b.getBoundingBox();
-                                if (ra == null || rb == null) return 0;
-                                if (Math.abs(ra.top - rb.top) > 24) return ra.top - rb.top;
-                                return ra.left - rb.left;
-                            });
                             List<String> lines = new ArrayList<>();
                             List<Rect> rects = new ArrayList<>();
-                            for (Text.TextBlock b : blocks) {
-                                String t = b.getText().replace('\n', ' ').trim();
-                                if (t.isEmpty()) continue;
-                                lines.add(t);
-                                rects.add(b.getBoundingBox() != null ? b.getBoundingBox() : new Rect());
-                            }
+                            inOrder(text, lines, rects);
                             soft.recycle();
                             closeQuietly(rec);
                             out.done(lines, rects, null);
@@ -88,6 +75,64 @@ final class PictureText {
                 out.done(new ArrayList<>(), new ArrayList<>(), "Couldn't take a screenshot (code " + code + ").");
             }
         });
+    }
+
+    /**
+     * The text found, in the order a person reads it (PageLayout): column by column on a page of print, a word split at a
+     * line's end joined, footnote numbers, references, small print and the page's footer left out. A list's items are lines
+     * of their own (each with its paragraph's place).
+     */
+    static void inOrder(Text text, List<String> lines, List<Rect> rects) {
+        List<PageLayout.Block> blocks = new ArrayList<>();
+        for (Text.TextBlock tb : text.getTextBlocks()) {
+            PageLayout.Block b = new PageLayout.Block();
+            List<Text.Line> ls = tb.getLines();
+            if (ls != null && !ls.isEmpty()) {
+                for (Text.Line l : ls) {
+                    Rect r = l.getBoundingBox();
+                    if (r == null) r = tb.getBoundingBox() != null ? tb.getBoundingBox() : new Rect();
+                    b.add(new PageLayout.Line(l.getText(), r.left, r.top, r.right, r.bottom));
+                }
+            } else {
+                Rect r = tb.getBoundingBox() != null ? tb.getBoundingBox() : new Rect();
+                b.add(new PageLayout.Line(tb.getText().replace('\n', ' '), r.left, r.top, r.right, r.bottom));
+            }
+            blocks.add(b);
+        }
+        for (PageLayout.Para p : PageLayout.order(blocks)) {
+            for (String t : p.text.split("\n")) {
+                if (t.trim().isEmpty()) continue;
+                lines.add(t.trim());
+                rects.add(new Rect(p.l, p.t, p.r, p.b));
+            }
+        }
+    }
+
+    /**
+     * A photo (shared to ZYLENA from the gallery or the camera) read at its own full quality, not as it shows on the
+     * screen: the small print of a page comes out far better. Turned the right way up as the camera recorded it.
+     */
+    static void readImage(android.content.Context ctx, android.net.Uri uri, Result out) {
+        InputImage img;
+        try {
+            img = InputImage.fromFilePath(ctx, uri);
+        } catch (Exception | OutOfMemoryError e) {
+            out.done(new ArrayList<>(), new ArrayList<>(), "Couldn't open the picture: " + e.getMessage());
+            return;
+        }
+        final com.google.mlkit.vision.text.TextRecognizer rec = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
+        rec.process(img)
+                .addOnSuccessListener(text -> {
+                    List<String> lines = new ArrayList<>();
+                    List<Rect> rects = new ArrayList<>();
+                    inOrder(text, lines, rects);
+                    closeQuietly(rec);
+                    out.done(lines, rects, null);
+                })
+                .addOnFailureListener(e -> {
+                    closeQuietly(rec);
+                    out.done(new ArrayList<>(), new ArrayList<>(), "Text recognition failed: " + e.getMessage());
+                });
     }
 
     private static void closeQuietly(com.google.mlkit.vision.text.TextRecognizer rec) {

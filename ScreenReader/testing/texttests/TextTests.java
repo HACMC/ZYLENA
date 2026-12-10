@@ -35,6 +35,44 @@ public class TextTests {
         return s == null ? "(no such sentence)" : s.cast == null ? "(no voices)" : Arrays.toString(s.cast);
     }
 
+    private static List<PageLayout.Block> pageBlocks = new ArrayList<>();
+    private static PageLayout.Block blk(int l, int t, int r, int lh, String... lines) {
+        PageLayout.Block b = new PageLayout.Block();
+        int y = t;
+        for (String s : lines) { b.add(new PageLayout.Line(s, l, y, r, y + lh)); y += lh + 6; }
+        pageBlocks.add(b); return b;
+    }
+    private static List<PageLayout.Para> magazine() {
+        pageBlocks.clear();
+        blk(95, 205, 265, 21, "The High Ground", "By Janet R. Tolete");
+        blk(140, 275, 560, 50, "Mining the Truth");
+        blk(40, 362, 90, 75, "A");
+        blk(100, 362, 365, 23, "2025 study reveals that when", "you create a new YouTube", "account, 21-33 percent of");
+        pageBlocks.get(pageBlocks.size()-1).add(new PageLayout.Line("the videos that will appear in your", 40, 449, 370, 472));
+        pageBlocks.get(pageBlocks.size()-1).add(new PageLayout.Line("feed is AI slop or brainrot.1", 40, 478, 300, 501));
+        blk(40, 510, 370, 23, "AI slop refers to low-quality artifi-", "cial intelligence (AI)-generated", "digital content designed mainly to", "attract views.2");
+        blk(40, 600, 370, 23, "Meanwhile, brainrot refers to a", "type of online media content that", "causes “the supposed deterioration", "of a person's mental or intellectual", "state” because of watching too", "much pointless stuff online.3 (See", "page 44.)");
+        blk(40, 800, 370, 23, "In short, a significant portion", "of content that the platform's", "2.7 billion users consume can be", "considered shallow or downright", "harmful.4");
+        blk(40, 935, 370, 23, "Meanwhile, AI gets better at", "creating more realistic photos,", "videos, music, and even actors out", "of whatever users imagine.5 Thus,", "experts are sounding the alarm", "on how reputation, mental health,", "democracy, and lives are at stake.6");
+        blk(40, 1130, 370, 23, "The data above show the growing", "prevalence of the false and artificial.", "Today, more than ever, it has", "become much more difficult to", "distinguish reality from generated", "content.");
+        blk(40, 1300, 370, 23, "Truth used to be something to", "seek after because it was not easy", "to find. But in this age of deepfakes", "(see page 16), truth can get buried", "beneath several feet deep of lies.");
+        blk(40, 1440, 380, 23, "In the face of this daunting", "context, the Health & Home team", "seeks to examine these issues", "confronting our families, including", "our children, and equip readers with", "helpful tools to discern reality from", "illusion.");
+        blk(390, 355, 680, 23, "Thus, our 2026 issues will follow", "the theme, “Mining the Truth,”", "which we will explore as follows:");
+        blk(405, 450, 680, 23, "January-February: Exploring New", "Terrains", "March-April: Breaking Ground", "May-June: Unearthing Gems", "July-August: Sifting the Facts", "September-October: Revealing the", "Facets", "November-December:", "Appreciating Authenticity");
+        blk(390, 670, 680, 23, "Join us this year as we use", "figurative pickaxes and pans,", "drillers and dozers, to seek", "wisdom and truth “as for hidden", "treasures” (Proverbs 2:4). Most", "importantly, that we may learn to", "live honestly, with help from the", "Truth who sets us free and shows", "us the way (John 8:32, 14:6).");
+        blk(398, 940, 470, 15, "References");
+        blk(398, 960, 705, 15, "1Liam Curtis, “AI Slop Report: The Global Rise of", "Low-Quality AI Videos,” Kapwing, November 28,", "2025, https://www.kapwing.com/blog/ai-slop-");
+        blk(398, 1030, 705, 15, "4GMI Research Team, “YouTube Statistics 2025", "(Demographics, Users by Country & More),”", "Global Media Insights, June 5, 2025");
+        blk(398, 1550, 700, 16, "Janet Rosell-Tolete is editor-in-chief of", "Health & Home.");
+        blk(740, 235, 1025, 55, "Health Home");
+        blk(727, 315, 763, 15, "STAFF");
+        blk(727, 340, 1030, 15, "Editor-in-Chief Janet R. Tolete", "Associate Editor Nathanlie M. Baldoza", "Copy Editor Jecsoon O. Mariñas", "Editorial Assistants Sunshine Bernadette F. Celedonio", "Royce Bellaire G. de Luna", "Jeffrey F. Fabregas", "Saddy S. Jovellanos", "Jasper C. Mendoza");
+        blk(735, 600, 1010, 15, "Evelyn V. Almocera, M.D.", "Arlene May G. Corpus, M.B.A., R.N.D.", "Miriam R. Estrada, Dr. PH.", "Felixian T. Felicitas, M.A.");
+        blk(733, 1075, 1085, 13, "Health & Home is printed and published by Philippine Publishing House,", "official printer and publisher of the Seventh-day Adventists,", "P.O. Box 813, 1000 Manila.");
+        blk(672, 1650, 1005, 22, "Health & Home | January-February 2026");
+        blk(1050, 1645, 1075, 25, "5");
+        return PageLayout.order(pageBlocks);
+    }
     public static void main(String[] args) {
         BibleCast.mainOnly = false; // (the checks of who speaks give everybody a voice; the setting's own check is at the end)
         String[] talk = {"\"Good morning,\" Anna said.", "\"Morning,\" Ben answered.", "\"Coffee?\" Anna asked.", "\"Yes please,\" Ben replied."};
@@ -766,6 +804,35 @@ public class TextTests {
             check("a short paragraph stays one piece", TextPrep.pieces(shortOne, TextPrep.ONLINE_PIECE, TextPrep.ONLINE_PIECE).size() == 1, "");
         }
 
+
+        // A photo of a magazine page (Health & Home, "Mining the Truth"): two columns, a title over them, a big first letter,
+        // footnote numbers, a list of references, a staff box in small print, the footer and the page number.
+        List<PageLayout.Para> mag = magazine();
+        StringBuilder all = new StringBuilder();
+        for (PageLayout.Para p : mag) all.append(p.text).append(" | ");
+        String a = all.toString();
+        check("page: the header and title first", mag.size() > 2 && mag.get(0).text.startsWith("The High Ground") && mag.get(1).text.equals("Mining the Truth"), a);
+        check("page: the big first letter joins its paragraph", mag.size() > 2 && mag.get(2).text.startsWith("A 2025 study reveals"), a);
+        check("page: column one is read before column two", a.indexOf("In the face of this daunting") >= 0 && a.indexOf("In the face of this daunting") < a.indexOf("Thus, our 2026 issues"), a);
+        check("page: column two after it", a.indexOf("Thus, our 2026") < a.indexOf("Join us this year"), a);
+        check("page: a word split at a line's end is one word", a.contains("artificial intelligence") && !a.contains("artifi"+ "- "), a);
+        check("page: footnote numbers left out", a.contains("brainrot.") && !a.contains("brainrot.1") && a.contains("at stake.") && !a.contains("stake.6"), a);
+        check("page: verses kept", a.contains("(John 8:32, 14:6)") && a.contains("(Proverbs 2:4)"), a);
+        check("page: no references, web addresses, staff box, footer or page number", !a.contains("References") && !a.contains("https") && !a.contains("Editor-in-Chief")
+                && !a.contains("Health Home") && !a.contains("January-February 2026") && !a.contains(" | 5 | ") && !a.contains("Rosell-Tolete") && !a.contains("printed and published"), a);
+        check("page: each item of a list on a line of its own", a.contains("Terrains\nMarch-April: Breaking Ground\nMay-June"), a);
+        StringBuilder hy = new StringBuilder("ang pag-");
+        PageLayout.join(hy, "aaral");
+        StringBuilder sd = new StringBuilder("the Seventh-");
+        PageLayout.join(sd, "day Adventists");
+        check("page: a word written with a hyphen keeps it", hy.toString().equals("ang pag-aaral") && sd.toString().equals("the Seventh-day Adventists"), hy + " / " + sd);
+        // A page with one column: a short line set to the right (who said it) stays in its place.
+        pageBlocks.clear();
+        blk(40, 100, 1000, 23, "The fear of the Lord is the beginning of wisdom, and the knowledge of", "the holy is understanding. Every one who seeks will find, and to him", "who knocks it will be opened. Seek and you will find the truth that", "sets you free from all the lies of this age of deepfakes and AI slop.");
+        blk(700, 230, 1000, 23, "Ellen G. White");
+        blk(40, 280, 1000, 23, "The next paragraph begins here and goes on for a while longer so", "that the page is a page of print with many lines of text in it, the", "way a book is, and the order is from the top to the bottom of it, as", "a person reads it, line by line and paragraph by paragraph to the end.");
+        List<PageLayout.Para> one = PageLayout.order(pageBlocks);
+        check("page: one column, a name set to the right stays in its place", one.size() == 3 && one.get(1).text.equals("Ellen G. White"), one.size() + " paragraphs");
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }

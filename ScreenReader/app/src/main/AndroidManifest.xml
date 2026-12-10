@@ -69,6 +69,21 @@
             android:theme="@android:style/Theme.DeviceDefault.Dialog.NoActionBar"
             android:windowSoftInputMode="adjustResize|stateVisible" />
 
+        <!-- Share a photo to ZYLENA (a page of a book or a magazine): its text is read aloud, at the photo's full quality. -->
+        <activity
+            android:name=".ShareReadActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="Read aloud"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+        </activity>
+
         <!-- The tile opens this invisible screen so the panel closes, then the service reads what is behind it. -->
         <activity
             android:name=".ReadNowActivity"
