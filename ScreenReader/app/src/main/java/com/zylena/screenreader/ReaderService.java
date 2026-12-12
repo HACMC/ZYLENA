@@ -2312,6 +2312,12 @@ public class ReaderService extends AccessibilityService {
         int most = (int) (sh.view.height() * 0.8f);
         boolean far = Math.abs(move) > most;
         int m = far ? Integer.signum(move) * most : move;
+        // Far away (continuing paragraph 20 of 72 right after the scan left the page at its end): one swipe moves less than a
+        // screen, and looking at the page after each took about 4 s (the owner's log: 30 s and seven looks to go up 6700 px).
+        // So the swipes on the way follow each other without a look in between; the page is measured once it gets near.
+        int each = move < 0 ? (int) (sh.view.height() * 0.48f) : most; // (as far as one swipe goes, see swipe)
+        int count = far ? Math.min(12, Math.max(1, (Math.abs(move) - most / 2) / each)) : 1;
+        if (far) m = Integer.signum(move) * each * count;
         // Never past the page's ends (known from the scan): dragging on at the end stretches the page, and the
         // text bounces back after the outline has been placed.
         if (measured != null && pageEndY > 0) m = Math.max(-y, Math.min(m, pageEndY - y));
@@ -2319,7 +2325,8 @@ public class ReaderService extends AccessibilityService {
             then.run(); // as far as the page goes
             return;
         }
-        Logs.d(this, "showing the whole paragraph: move " + move + " px" + (far ? " (on the way)" : fixes > 0 ? " (correction " + fixes + ")" : ""));
+        Logs.d(this, "showing the whole paragraph: move " + move + " px" + (far ? " (on the way, " + count + (count == 1 ? " swipe)" : " swipes)")
+                : fixes > 0 ? " (correction " + fixes + ")" : ""));
         // If the next screen can't be measured, assume the swipe moved the page as asked (less the finger's slack).
         knownY = y + m;
         int nextFixes = far ? fixes : fixes + 1;
@@ -2327,11 +2334,20 @@ public class ReaderService extends AccessibilityService {
         // Also timed from the start: the swipe's "done" can come late, or not at all if the app takes over the touch.
         freshWaits = 0;
         for (int at : new int[]{1300, 1900, 2600}) main.postDelayed(remarkFresh, at);
-        swipe(sh, m, () -> {
+        int n = far ? Math.max(1, (Math.abs(m) + each - 1) / each) : 1; // (fewer when the page's end is nearer)
+        swipes(g, sh, m / n, n, () -> {
             // The outline catches up as soon as the page stops (the app may send no more scroll events).
             // "done" can come well before the page has come to rest, so keep looking until it has.
             settleOutline();
             main.postDelayed(() -> showStep(g, first, last, along, early, steps + 1, nextFixes, seenY, then), 200);
+        });
+    }
+
+    /** n swipes of move each, one after another (a short pause for the page to stop between them), then done. */
+    private void swipes(int g, Shot sh, int move, int n, Runnable done) {
+        swipe(sh, move, () -> {
+            if (n <= 1 || g != showGen) done.run();
+            else main.postDelayed(() -> swipes(g, sh, move, n - 1, done), 150);
         });
     }
 

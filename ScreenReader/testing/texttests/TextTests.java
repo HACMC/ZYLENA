@@ -803,6 +803,21 @@ public class TextTests {
             String shortOne = "Sa pamamagitan ng Kaniyang mga propeta, laging ipinahahayag ng Panginoon ang Kaniyang mga gagawin.";
             check("a short paragraph stays one piece", TextPrep.pieces(shortOne, TextPrep.ONLINE_PIECE, TextPrep.ONLINE_PIECE).size() == 1, "");
         }
+        {
+            // The 12-12 log: pieces of 180 to 189 letters came back in the phone's voice even after three tries.
+            String t = "Muli, inilalagay ang mga matuwid sa hurno ng kapighatian, upang sila ay dalisayin, at sa gayon ay maging mga sisidlan ng karangalan, na handang gamitin ng Panginoon sa Kaniyang dakilang gawain.";
+            java.util.List<String> ps = TextPrep.pieces(t, TextPrep.ONLINE_PIECE, TextPrep.ONLINE_PIECE);
+            boolean ok = ps.size() >= 2 && String.join(" ", ps).equals(t);
+            for (String x : ps) ok &= x.length() <= 170;
+            check("a sentence of about 185 letters goes online in two pieces", ok, t.length() + " " + ps);
+            java.util.List<String> page = java.util.Arrays.asList("Cast not away therefore your confidence, which hath great recompence of reward.\u201D",
+                    "Verse 35.", "Their faith did not fail.", "\u201CThe blood of Christians is seed.\u201D", "Apology,", "paragraph 50.",
+                    "Read verse 35 as we see in", "Verse 35.");
+            check("\"Verse 35.\" alone after a quote is a reference link, not read", TextPrep.refLink(page, 1), "");
+            check("a sentence is not a reference link", !TextPrep.refLink(page, 2), "");
+            check("\"Apology,\" and \"paragraph 50.\" are a reference link cut over two lines", TextPrep.refLink(page, 4) && TextPrep.refLink(page, 5), "");
+            check("\"Verse 35.\" ending a sentence from the line before is read", !TextPrep.refLink(page, 7), "");
+        }
 
 
         // A photo of a magazine page (Health & Home, "Mining the Truth"): two columns, a title over them, a big first letter,

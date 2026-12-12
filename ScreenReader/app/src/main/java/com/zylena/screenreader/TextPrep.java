@@ -595,6 +595,33 @@ final class TextPrep {
     /** A short line that is only letters, a number (or roman numeral), a full stop and a number: "EW vi.1". */
     private static final Pattern SHORT_CODE = Pattern.compile("^[\\s(\\[—–-]*\\d?\\p{L}{1,6}\\s?(?:\\d{1,4}|[ivxlcdmIVXLCDM]{1,7})\\s?[.,:·]\\s?\\d{1,3}[\\s)\\].,;:—–-]*$");
 
+    /** A verse or paragraph number alone: "Verse 35.", "verses 3, 4", "paragraph 50.", "Apology, paragraph 50.". */
+    private static final Pattern REF_LINK = Pattern.compile("(?:\\p{Lu}[\\p{L}'\u2019 ]{0,30},\\s?)?(?i:verses?|vs?\\.|paragraph|par\\.|para\\.|section|sec\\.)"
+            + "\\s?\\d{1,4}(?:\\s?[-\u2013,]\\s?\\d{1,4})*\\.?");
+    /** A name and a comma alone on its line ("Apology,"): the start of a reference cut over two lines. */
+    private static final Pattern REF_NAME = Pattern.compile("\\p{Lu}[\\p{L}'\u2019 ]{0,30},");
+
+    /** Line li is a reference link and not part of a sentence (see REF_LINK). */
+    static boolean refLink(List<String> lines, int li) {
+        String t = lines.get(li).trim();
+        if (t.length() > 40) return false;
+        if (REF_LINK.matcher(t).matches()) {
+            if (li == 0) return true;
+            String b = lines.get(li - 1).trim();
+            return !continuesInto(b) || REF_NAME.matcher(b).matches() && (li < 2 || !continuesInto(lines.get(li - 2)));
+        }
+        if (REF_NAME.matcher(t).matches() && li + 1 < lines.size() && REF_LINK.matcher(lines.get(li + 1).trim()).matches()) {
+            return li == 0 || !continuesInto(lines.get(li - 1));
+        }
+        return false;
+    }
+
+    /** The line runs on into the next ("…as we read in"): the next line belongs to its sentence. */
+    private static boolean continuesInto(String before) {
+        String b = before.trim();
+        return !b.isEmpty() && ".!?\u2026\"\u201D\u2019')]:".indexOf(b.charAt(b.length() - 1)) < 0;
+    }
+
     static String dropCodes(String line) {
         // Compare with the spaces already evened out: a line with an odd space (common on Wattpad) used to be
         // logged as if a code had been dropped from it.
@@ -1584,6 +1611,9 @@ final class TextPrep {
                 if (tl.length() <= 70 && SCENE_PHRASE.matcher(tl).find()) pendingScene = true;
             }
             if (lines.get(li).trim().matches("(?i)search \\d+ of \\d+")) continue; // the EGW app's search counter
+            // A reference link alone on its line after a quote ("Verse 35.", "Apology, paragraph 50." split over two lines in the
+            // EGW app): it points to the source, it is not part of the reading.
+            if (refLink(lines, li)) continue;
             String cleaned = applyUserLists(dropCodes(clean(dropCodes(lines.get(li)))));
             // A link inside a sentence ("In this volume, on | page 13 | , Mrs. White states…") is part of it.
             boolean inSentence = inSentence(lines, li);
@@ -2126,9 +2156,10 @@ final class TextPrep {
 
     /**
      * The most letters an online voice is given at once. Google says a longer piece with the phone's own voice, not the online one
-     * (the owner's log: paragraphs of 267, 287 and 324 letters came back in the phone's voice, the shorter ones online).
+     * (the owner's log: paragraphs of 267, 287 and 324 letters came back in the phone's voice, the shorter ones online; later
+     * pieces of 180 to 189 letters did too, even after three tries). Up to 1.3 times this is left whole, so about 170 at most.
      */
-    static final int ONLINE_PIECE = 170;
+    static final int ONLINE_PIECE = 130;
 
     /**
      * Text cut at its sentences into pieces of about first letters, then about rest letters each (up to 1.3 times that; a piece
@@ -2141,6 +2172,8 @@ final class TextPrep {
             int max = out.isEmpty() ? first : rest;
             if (t.length() <= max * 13 / 10) break;
             int cut = cutNear(t, max);
+            // No stop near there: one a little further on still beats a piece far too long ("…ni Jesus." at 180 letters).
+            if (cut <= 0) cut = cutNear(t, max * 13 / 10);
             if (cut <= 0) break;
             out.add(t.substring(0, cut).trim());
             t = t.substring(cut).trim();
