@@ -606,7 +606,9 @@ final class TextPrep {
         String t = lines.get(li).trim();
         if (t.length() > 40) return false;
         if (REF_LINK.matcher(t).matches()) {
-            if (li == 0) return true;
+            // "ST, par. 2.": a source and its paragraph is never part of a sentence, even after a line cut short by a
+            // title left out ("…appeared in the journals of the").
+            if (li == 0 || t.indexOf(',') > 0) return true;
             String b = lines.get(li - 1).trim();
             return !continuesInto(b) || REF_NAME.matcher(b).matches() && (li < 2 || !continuesInto(lines.get(li - 2)));
         }

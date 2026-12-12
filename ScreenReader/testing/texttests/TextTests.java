@@ -817,6 +817,17 @@ public class TextTests {
             check("a sentence is not a reference link", !TextPrep.refLink(page, 2), "");
             check("\"Apology,\" and \"paragraph 50.\" are a reference link cut over two lines", TextPrep.refLink(page, 4) && TextPrep.refLink(page, 5), "");
             check("\"Verse 35.\" ending a sentence from the line before is read", !TextPrep.refLink(page, 7), "");
+            java.util.List<String> st = java.util.Arrays.asList("In her instruction concerning her writings, articles that appeared in the journals of the", "ST, par. 2.");
+            check("\"ST, par. 2.\" is a reference link even after a line cut short", TextPrep.refLink(st, 1), "");
+            // The 12-12 log: a long EGW foreword with one reference and one number alone on their lines was taken for a
+            // Bible chapter, and all of it was read in the Bible voice.
+            java.util.List<String> fw = new java.util.ArrayList<>();
+            for (int k = 0; k < 16; k++) fw.add("Once, man walked with God in Eden. With open face he beheld the glory of the Lord, and talked with God, and Christ, and angels, in Paradise, without a veil between.");
+            fw.add(4, "Numbers 12:6");
+            fw.add(5, "4");
+            check("a long prose page with one reference and one number is not a Bible page", !Bible.verseMode(fw), "");
+            check("a Bible chapter is still a Bible page", Bible.verseMode(java.util.Arrays.asList("Genesis 1", "1 In the beginning God created the heaven and the earth.",
+                    "2 And the earth was without form, and void.", "3 And God said, Let there be light: and there was light.")), "");
         }
 
 

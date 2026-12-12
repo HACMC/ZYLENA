@@ -834,6 +834,12 @@ final class Bible {
         }
         int run = 0;
         for (int i = 0; i + 1 < nums.size(); i++) if (nums.get(i + 1) == nums.get(i) + 1) run++;
+        // A long page of prose with a number here and there (a footnote number or a page number alone on its line, a
+        // reference as a link of its own: an EGW book's foreword) is no Bible page: a chapter has a verse number every few
+        // lines. (The owner's log: a whole Spirit of Prophecy foreword, translated, was read in the Bible voice.)
+        int words = 0;
+        for (String line : lines) words += line.trim().isEmpty() ? 0 : line.trim().split("\\s+").length;
+        if (words > 400 && nums.size() * 60 < words) return false;
         // A study page that only cites verses ("Apocalipsis 1:1, 2" as a link of its own) is not a Bible page:
         // that needs verses numbered at the start of lines under the heading, or a run of 1, 2, 3...
         return run >= 2 || (heading > 0 && leading > 0);
