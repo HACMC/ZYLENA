@@ -604,6 +604,7 @@ final class Speaker {
         List<String> lines = new ArrayList<>();
         for (String l : text.split("\n")) if (!l.trim().isEmpty()) lines.add(l);
         Logs.d(ctx, "reading copied text: " + lines.size() + " lines");
+        Bible.tagalogVerses = "fil".equals(Prefs.translateTo(ctx));
         speak(TextPrep.prepare(lines, Prefs.skipTimestamps(ctx), Prefs.skipRefs(ctx), Prefs.readVerses(ctx)), false);
     }
 
@@ -1047,8 +1048,9 @@ final class Speaker {
             all = k == i ? r.text : cut ? TextPrep.joinCut(all, r.text) : all + " " + r.text;
             cut = false;
         }
-        // (The marks around Bible text are for the voice, not for a translator.)
-        final String source = TextPrep.unmark(all);
+        // (The marks around Bible text are for the voice, not for a translator; Ang Biblia's own words put in for a
+        // reference stay marked, so they are kept as they are and read by the Bible voice.)
+        final String source = TextPrep.forTranslator(all);
         // A quoted verse with its reference after it: the Tagalog Bible's own words, not a new translation.
         String ref = runs.get(last).ref;
         if (ref != null && s.lang.equals(TextPrep.EN)) {

@@ -279,6 +279,18 @@ final class Bible {
         return all >= 4 && found * 10 >= all * 6;
     }
 
+    /**
+     * Reading translated into Tagalog: a reference's verses are put in from Ang Biblia (as when the page is in Tagalog), not
+     * in English to be translated by Google, which gave its own wording, read by the storyteller instead of the Bible voice.
+     */
+    static volatile boolean tagalogVerses;
+
+    /**
+     * The line before the one whose references are being read: a reference at the start of its own line ("Luke 2:14", as
+     * EGW Writings shows it) after a paragraph that ends with that verse quoted was read a second time.
+     */
+    static volatile String lineBefore = "";
+
     static String withVerses(String text, boolean fil) {
         Verses src = source;
         if (src == null) return text;
@@ -290,8 +302,12 @@ final class Bible {
             int book = bookNumber(m.group("n"), m.group("b"));
             // Of a passage some of whose verses were read already, only the others are read.
             if (v != null && book != 0) v = unreadSpec(book, Integer.parseInt(m.group("c")), v);
-            boolean tl = fil || TAGALOG_NAMES.contains(m.group("b"));
+            boolean tl = fil || tagalogVerses || TAGALOG_NAMES.contains(m.group("b"));
             String words = v == null || book == 0 ? null : passage(src, tl, book, Integer.parseInt(m.group("c")), v);
+            if (words == null && tl && !fil && tagalogVerses && v != null && book != 0) { // (not in Ang Biblia here: in English)
+                tl = TAGALOG_NAMES.contains(m.group("b"));
+                words = passage(src, tl, book, Integer.parseInt(m.group("c")), v);
+            }
             if (words != null && TextPrep.castOn && !alreadyReadPeek(verseKeys(book, Integer.parseInt(m.group("c")), v))) {
                 // People who talk in the passage get voices of their own; the rest is told by the usual voice.
                 // The verses before it in the chapter are read as well (not said) to learn who speaks.
@@ -308,7 +324,10 @@ final class Bible {
                 said = "read already, only named";
             }
             // The page quotes the verse itself just before its reference (a memory verse): it is not read a second time.
-            if (words != null && quotedBefore(text.substring(0, m.start()), words)) {
+            String english = words != null && tl && !fil ? passage(src, false, book, Integer.parseInt(m.group("c")), v) : null;
+            String lb = lineBefore == null ? "" : lineBefore;
+            String before = (m.start() < 40 && !lb.isEmpty() ? lb.substring(Math.max(0, lb.length() - 400)) + " " : "") + text.substring(0, m.start());
+            if (words != null && (quotedBefore(before, words) || english != null && quotedBefore(before, english))) {
                 words = null;
                 said = "printed on the page just before, only named";
             }

@@ -846,6 +846,32 @@ final class TextPrep {
         return ".,;:\u2014\u2013".indexOf(b.charAt(0)) >= 0 ? a + b : a + " " + b;
     }
 
+    /**
+     * The text as a translator gets it: the marks taken out, but Bible text already in Tagalog (a reference's verses put in
+     * from Ang Biblia while translating, see Bible.tagalogVerses) marked VERSE_ON … VERSE_OFF, so the translator leaves it
+     * as it is and the Bible voice reads it, as when the page itself is in Tagalog.
+     */
+    static String forTranslator(String t) {
+        if (t == null || t.indexOf(BIBLE_ON) < 0) return unmark(t);
+        StringBuilder sb = new StringBuilder(t.length());
+        int i = 0;
+        while (i < t.length()) {
+            int on = t.indexOf(BIBLE_ON, i);
+            if (on < 0) {
+                sb.append(unmark(t.substring(i)));
+                break;
+            }
+            int off = t.indexOf(BIBLE_OFF, on + 1);
+            sb.append(unmark(t.substring(i, on)));
+            String inner = unmark(off < 0 ? t.substring(on + 1) : t.substring(on + 1, off));
+            if (detect(inner).equals(FIL) && inner.trim().length() > 0) sb.append(VERSE_ON).append(inner).append(VERSE_OFF);
+            else sb.append(inner);
+            if (off < 0) break;
+            i = off + 1;
+        }
+        return sb.toString();
+    }
+
     static String unmark(String t) {
         if (t == null) return null;
         StringBuilder sb = new StringBuilder(t.length());
@@ -1594,6 +1620,7 @@ final class TextPrep {
                 if (refList) Bible.note("a list of " + share[0] + " references: only named (" + (flat.length() > 60 ? flat.substring(0, 60) + "…" : flat) + ")");
             }
             if (readVerses && !verse && !refList) {
+                Bible.lineBefore = li > 0 ? lines.get(li - 1) : "";
                 cleaned = Bible.takeCodes(Bible.withVerses(cleaned, Bible.hasTagalogBook(cleaned) || detect(cleaned).equals(FIL)), verseCodes);
             } else if (skipRefs) {
                 // A reference shown as its own link leaves "Apostol (" and "). Matapos" behind; tidy those ends.

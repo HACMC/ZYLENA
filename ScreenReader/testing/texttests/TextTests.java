@@ -833,6 +833,13 @@ public class TextTests {
         blk(40, 280, 1000, 23, "The next paragraph begins here and goes on for a while longer so", "that the page is a page of print with many lines of text in it, the", "way a book is, and the order is from the top to the bottom of it, as", "a person reads it, line by line and paragraph by paragraph to the end.");
         List<PageLayout.Para> one = PageLayout.order(pageBlocks);
         check("page: one column, a name set to the right stays in its place", one.size() == 3 && one.get(1).text.equals("Ellen G. White"), one.size() + " paragraphs");
+
+        // Translating into Tagalog: a reference's verses put in from Ang Biblia stay marked for the translator to leave alone
+        // (and for the Bible voice); English Bible text is handed over plainly, to be translated.
+        String tlVerse = TextPrep.forTranslator("Revelation chapter 2, verse 10, \u0011Huwag mong katakutan ang mga bagay na malapit mo nang titiisin: narito, ihahagis ng diablo ang ilan sa inyo sa bilangguan, upang kayo'y mangasubok.\u0012");
+        check("translating: a Tagalog verse put in is kept for the Bible voice", tlVerse.startsWith("Revelation chapter 2, verse 10, \u000EHuwag mong") && tlVerse.endsWith("mangasubok.\u000F"), tlVerse);
+        String enVerse = TextPrep.forTranslator("Luke chapter 2, verse 14, \u0011Glory to God in the highest, and on earth peace, good will toward men.\u0012");
+        check("translating: an English verse is handed over to be translated", enVerse.equals("Luke chapter 2, verse 14, Glory to God in the highest, and on earth peace, good will toward men."), enVerse);
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }

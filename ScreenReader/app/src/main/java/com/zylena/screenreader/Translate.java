@@ -95,8 +95,20 @@ final class Translate {
         text(c, text, fromLang, "", out);
     }
 
+    /**
+     * Bible verses put in from Ang Biblia already (a reference's verses, when reading in Tagalog), marked VERSE_ON …
+     * VERSE_OFF: not translated again, and read by the Bible voice as when the page is Tagalog.
+     */
+    static final java.util.regex.Pattern MARKED_VERSE = java.util.regex.Pattern.compile("\u000E[^\u000F]*\u000F");
+
     /** context: the paragraph before this one (not translated), so the AI knows what the talk is about. */
     static void text(Context c, String text, String fromLang, String context, Done out0) {
+        // Nothing but verses from Ang Biblia (and their marks, spaces, stops): nothing to translate.
+        if (MARKED_VERSE.matcher(text).find() && MARKED_VERSE.matcher(text).replaceAll("").chars().noneMatch(Character::isLetter)) {
+            lastBy = "the Tagalog Bible";
+            out0.done(text);
+            return;
+        }
         // A paragraph translated a moment ago (the page read again, or asked ahead for the next page) is not asked again.
         final String saveAs0 = fromLang + "|" + style(c) + "|" + text;
         String had;
@@ -138,6 +150,7 @@ final class Translate {
             try {
                 String src = original(text, fromLang);
                 java.util.List<String> verses = new java.util.ArrayList<>();
+                src = protect(MARKED_VERSE, src, verses); // Ang Biblia's words put in already: kept as they are
                 if (!TextPrep.FIL.equals(fromLang)) src = bibleQuotes(c, sense(src), verses);
                 got = ai(c, key, src, fromLang, context);
                 if (got != null) got = putBack(got, verses);
@@ -489,11 +502,12 @@ final class Translate {
         java.util.List<String> kept = new java.util.ArrayList<>();
         int strict = 0;
         String sent = text;
+        sent = protect(MARKED_VERSE, sent, kept); // Ang Biblia's words put in already: kept as they are
         if (toFil) {
             sent = protect(KEEP, sent, kept);
             sent = bibleQuotes(c, sent, kept);
-            strict = kept.size();
         }
+        strict = kept.size();
         // The words the user taught: on the page they are swapped for a marker that comes back as the taught word.
         final java.util.List<String[]> taught = TextPrep.parseSay(Prefs.glossary(c));
         for (String[] t : taught) {

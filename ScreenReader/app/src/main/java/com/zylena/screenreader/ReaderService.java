@@ -416,6 +416,7 @@ public class ReaderService extends AccessibilityService {
             kindLogged = pkg;
             Logs.d(this, "app " + pkg + ": " + (TextPrep.faithApp ? "religious (only God, Satan and demons have voices)" : "story (every character has a voice)"));
         }
+        Bible.tagalogVerses = "fil".equals(Prefs.translateTo(this));
         List<TextPrep.Seg> out = TextPrep.prepare(ls, Prefs.skipTimestamps(this), Prefs.skipRefs(this), Prefs.readVerses(this));
         if (!TextPrep.lastWhy.isEmpty()) Logs.d(this, "read in Tagalog: " + TextPrep.lastWhy);
         if (!TextPrep.lastMood.isEmpty()) Logs.d(this, "kind of text: " + TextPrep.lastMood);
