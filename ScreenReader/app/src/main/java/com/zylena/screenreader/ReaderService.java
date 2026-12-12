@@ -2914,7 +2914,10 @@ public class ReaderService extends AccessibilityService {
         main.removeCallbacks(earlyTurn);
         Speaker sp = Speaker.get(this);
         if (scanned && Prefs.nextPage(this) && Prefs.wholePage(this) && !Prefs.testMode(this) && sp.onLastRun() && Prefs.flag(this, "early_turn", true)) {
-            main.postDelayed(earlyTurn, Math.max(300, sp.currentRunMs() - (long) (Prefs.num(this, "early_seconds", 9f) * 1000)));
+            // The estimate is for the phone's slower voice: the online voice reads a long paragraph faster (the owner's log: 744
+            // letters in 45 s, not 68), and the turn came only after the paragraph had ended. Turning a little too soon costs
+            // nothing (the voice reads on), so it goes by 60% of the estimate.
+            main.postDelayed(earlyTurn, Math.max(300, sp.currentRunMs() * 6 / 10 - (long) (Prefs.num(this, "early_seconds", 9f) * 1000)));
         }
     }
 

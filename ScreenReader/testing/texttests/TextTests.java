@@ -826,6 +826,10 @@ public class TextTests {
             fw.add(4, "Numbers 12:6");
             fw.add(5, "4");
             check("a long prose page with one reference and one number is not a Bible page", !Bible.verseMode(fw), "");
+            check("\"*****1SP 27\" after an EGW chapter is not read", TextPrep.dropCodes("*****1SP 27").isEmpty(), TextPrep.dropCodes("*****1SP 27"));
+            check("\"Psalm 23\" alone is still a reference", !TextPrep.dropCodes("PSALM 23").isEmpty() && !TextPrep.dropCodes("JOHN 3").isEmpty(), "");
+            String d = TextPrep.noDoubles("sa kaligayahan at kaligayahan. Ang lakas at lakas ng Diyos. Banal, banal, banal.");
+            check("a word said twice by the translator is said with another word", d.equals("sa kaligayahan at kagalakan. Ang lakas at kapangyarihan ng Diyos. Banal, banal, banal."), d);
             check("a Bible chapter is still a Bible page", Bible.verseMode(java.util.Arrays.asList("Genesis 1", "1 In the beginning God created the heaven and the earth.",
                     "2 And the earth was without form, and void.", "3 And God said, Let there be light: and there was light.")), "");
         }

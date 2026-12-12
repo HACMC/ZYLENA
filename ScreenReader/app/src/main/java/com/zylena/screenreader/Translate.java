@@ -120,7 +120,8 @@ final class Translate {
             out0.done(had);
             return;
         }
-        final Done out = got -> {
+        final Done out = got0 -> {
+            final String got = TextPrep.noDoubles(got0); // ("kaligayahan at kaligayahan" for "happiness and bliss")
             if (got != null && !got.isEmpty()) {
                 synchronized (saved) {
                     saved.put(saveAs0, got);

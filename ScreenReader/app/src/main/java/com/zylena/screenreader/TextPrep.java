@@ -624,6 +624,42 @@ final class TextPrep {
         return !b.isEmpty() && ".!?\u2026\"\u201D\u2019')]:".indexOf(b.charAt(b.length() - 1)) < 0;
     }
 
+    private static final Pattern BOOK_PAGE = Pattern.compile("^[\\s*(\\[—–-]*(?:\\d[A-Z]{1,4}|[A-Z]{2,5})\\s?\\d{1,4}[\\s)\\].,;:—–-]*$");
+
+    /**
+     * A translation that says the same word twice ("sa kaligayahan at kaligayahan" for "in happiness and bliss", "lakas at
+     * lakas"): the second one is said with a word of the same meaning, or left out when there is none.
+     */
+    static String noDoubles(String t) {
+        if (t == null) return null;
+        java.util.regex.Matcher m = DOUBLE.matcher(t);
+        StringBuffer sb = new StringBuffer();
+        while (m.find()) {
+            String w = m.group(1), other = SAME_MEANING.get(w.toLowerCase(Locale.ROOT));
+            String rep = other == null ? w : w + m.group(2) + (Character.isUpperCase(m.group(3).charAt(0)) ? Character.toUpperCase(other.charAt(0)) + other.substring(1) : other);
+            m.appendReplacement(sb, java.util.regex.Matcher.quoteReplacement(rep));
+        }
+        m.appendTail(sb);
+        return sb.toString();
+    }
+
+    private static final Pattern DOUBLE = Pattern.compile("(?<![\\p{L}-])(\\p{L}[\\p{L}-]{2,})(\\s(?:at|o|and|or)\\s)(\\1)(?![\\p{L}-])", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    // ("Banal, banal, banal": a word said again after a comma is meant, and kept.)
+    private static final java.util.Map<String, String> SAME_MEANING = new java.util.HashMap<>();
+    static {
+        String[] pairs = {"kaligayahan", "kagalakan", "kagalakan", "kaligayahan", "kasiyahan", "kagalakan", "galak", "tuwa", "tuwa", "galak",
+                "masaya", "maligaya", "maligaya", "masaya", "magalak", "matuwa", "lakas", "kapangyarihan", "kapangyarihan", "lakas",
+                "malakas", "makapangyarihan", "maganda", "marikit", "kagandahan", "karilagan", "kapayapaan", "katahimikan",
+                "pag-ibig", "pagmamahal", "pagmamahal", "pag-ibig", "takot", "sindak", "kalungkutan", "kapighatian", "lungkot", "dalamhati",
+                "galit", "poot", "karunungan", "kaalaman", "kaalaman", "karunungan", "kaluwalhatian", "kadakilaan", "malaki", "dakila",
+                "banal", "dalisay", "kabanalan", "kadalisayan", "malinis", "dalisay", "liwanag", "ningning", "kadiliman", "dilim",
+                "kasamaan", "kabuktutan", "kasalanan", "pagkakasala", "biyaya", "pagpapala", "pagpapala", "biyaya", "awa", "habag",
+                "habag", "awa", "katotohanan", "katapatan", "pananampalataya", "pagtitiwala", "pag-asa", "pagtitiwala", "sakit", "hapdi",
+                "hirap", "pasakit", "pagdurusa", "paghihirap", "kaluwalhatian", "kadakilaan", "tapat", "matapat", "matapat", "tapat",
+                "happy", "glad", "joy", "gladness", "great", "mighty"};
+        for (int i = 0; i + 1 < pairs.length; i += 2) SAME_MEANING.putIfAbsent(pairs[i], pairs[i + 1]);
+    }
+
     static String dropCodes(String line) {
         // Compare with the spaces already evened out: a line with an odd space (common on Wattpad) used to be
         // logged as if a code had been dropped from it.
@@ -643,6 +679,13 @@ final class TextPrep {
         String t = line.trim();
         // "Daniel 8:14" looks like a book code ("EW 15.1") but is a Bible reference: the reference rules decide.
         if (t.length() <= 16 && SHORT_CODE.matcher(t).matches() && !Bible.onlyRef(t)) return "";
+        // A book code and page with no paragraph after the end of an EGW chapter ("*****1SP 27").
+        if (t.length() <= 20 && BOOK_PAGE.matcher(t).matches()) {
+            // ("PSALM 23", "JOHN 3": a Bible book and chapter, not a code.)
+            java.util.regex.Matcher bm = Pattern.compile("(\\d?)([A-Z]+)").matcher(t);
+            String word = bm.find() ? bm.group(2).charAt(0) + bm.group(2).substring(1).toLowerCase(Locale.ROOT) : "";
+            if (Bible.bookNumber(bm.group(1).isEmpty() ? null : bm.group(1), word) == 0) return "";
+        }
         if (CODE_LINE.matcher(t).matches()) return "";
         t = CODE_STUCK.matcher(t).replaceAll("");
         t = CODE_PAREN.matcher(t).replaceAll("");
