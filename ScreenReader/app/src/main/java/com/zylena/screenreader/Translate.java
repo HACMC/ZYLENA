@@ -620,6 +620,12 @@ final class Translate {
      */
     static String churchWords(String s, boolean prophesy, String style) {
         s = bibleWords(s);
+        // A word Google picks in the wrong sense, unfit for reading aloud: "infatuated" (charmed, as Eve by the serpent) came
+        // back as nalibugan (lusted after).
+        s = s.replaceAll("\\bnalibugan\\b", "nabighani").replaceAll("\\bNalibugan\\b", "Nabighani")
+                .replaceAll("\\bpagkalibog\\b", "pagkabighani").replaceAll("\\bPagkalibog\\b", "Pagkabighani");
+        // "Eve was beguiled, flattered, infatuated": she was flattered (nabola), not the flatterer (nambobola).
+        s = s.replaceAll("(\\bna\\p{L}+, )nambobola\\b", "$1nabola");
         s = s.replaceAll("\\bDios\\b", "Diyos").replaceAll("\\b([Mm])esmerism\\b", "$1esmerismo");
         // "The purpose … is to imitate": ang layunin … ay gayahin, without a second "para".
         s = s.replaceAll("\\b((?:[Ll]ayunin|[Ll]ayon|[Tt]ungkulin)\\b[^.!?;]{0,80}? ay) (?:para|upang) (?!sa\\b|kay\\b|ng\\b)", "$1 ")
