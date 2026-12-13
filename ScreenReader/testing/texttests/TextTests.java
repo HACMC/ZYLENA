@@ -831,6 +831,13 @@ public class TextTests {
             String d = TextPrep.noDoubles("sa kaligayahan at kaligayahan. Ang lakas at lakas ng Diyos. Banal, banal, banal.");
             String d2 = TextPrep.noDoubles("para sa masaya at masayang mga awit");
             check("a word said twice with its linker gets another word with the linker", d2.equals("para sa masaya at maligayang mga awit"), d2);
+            // The 12-13 log: in an EGW book God and Satan had no voices once its pages were no longer taken for Bible chapters.
+            String[] hq = TextPrep.holyQuotes("She answers his question, \u201CWe may eat of the fruit.\u201D The serpent answers, \u201CYe shall not surely die.\u201D");
+            check("in a religious book the serpent's words get Satan's voice, Eve's the storyteller's", hq != null && hq[0].isEmpty() && hq[1].contains("^villain"), java.util.Arrays.toString(hq));
+            hq = TextPrep.holyQuotes("God said, If ye eat \u201Cye shall surely die.\u201D Jesus said unto them, \u201CPeace be unto you.\u201D");
+            check("God's and Jesus's words named just before them get their voices", hq != null && Cast.DIVINE_CODE.equals(hq[0]) && Cast.JESUS_CODE.equals(hq[1]), java.util.Arrays.toString(hq));
+            check("a quoted passage with \"And he said\" inside keeps the storyteller", TextPrep.holyQuotes("\u201CAnd the Lord God called unto Adam, and said unto him, Where art thou? And he said, I heard thy voice.\u201D") == null, "");
+            check("words not named as God's keep the storyteller", TextPrep.holyQuotes("Eve received the assertion, \u201CYe shall not surely die.\u201D") == null, "");
             check("a word said twice by the translator is said with another word", d.equals("sa kaligayahan at kagalakan. Ang lakas at kapangyarihan ng Diyos. Banal, banal, banal."), d);
             check("a Bible chapter is still a Bible page", Bible.verseMode(java.util.Arrays.asList("Genesis 1", "1 In the beginning God created the heaven and the earth.",
                     "2 And the earth was without form, and void.", "3 And God said, Let there be light: and there was light.")), "");

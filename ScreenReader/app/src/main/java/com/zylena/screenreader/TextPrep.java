@@ -1400,6 +1400,49 @@ final class TextPrep {
         return FAITH_PKG.matcher(pkg.replace('.', ' ')).find();
     }
 
+    /**
+     * The voice of each quotation in a religious book's paragraph: God's, Jesus's or Satan's when the words just before it, in the
+     * same sentence, name the one speaking ("the Lord said unto him", "the tempter answered,"); "" for any other (the storyteller
+     * reads it). A quotation that is a whole Bible passage with its own "And he said" inside is left to the storyteller: who says
+     * which part of it is not known. Null when no quotation has a voice.
+     */
+    static String[] holyQuotes(String t) {
+        List<int[]> sp = Cast.quoteSpans(t, false);
+        if (sp.isEmpty()) return null;
+        String[] out = new String[sp.size()];
+        boolean any = false;
+        for (int k = 0; k < sp.size(); k++) {
+            out[k] = "";
+            int from = sp.get(k)[0], to = sp.get(k)[1];
+            String inside = t.substring(from, to);
+            if (PASSAGE_SAYS.matcher(inside).find()) continue;
+            // The words before it, back to the sentence's start or the quotation before (at most 90 letters).
+            int start = Math.max(k > 0 ? sp.get(k - 1)[1] : 0, from - 90);
+            String before = t.substring(start, from);
+            int stop = Math.max(Math.max(before.lastIndexOf(". "), before.lastIndexOf("? ")), before.lastIndexOf("! "));
+            if (stop >= 0) before = before.substring(stop + 2);
+            java.util.regex.Matcher m = HOLY_SAYS.matcher(before);
+            String who = null;
+            while (m.find()) who = m.group(1) != null ? Cast.DIVINE_CODE : m.group(2) != null ? Cast.JESUS_CODE : "cm0^villain";
+            if (who == null) continue;
+            if (who.contains("^villain")) Cast.named(who, "villain");
+            out[k] = who;
+            any = true;
+        }
+        return any ? out : null;
+    }
+
+    private static final String SAY_VERB = "(?:said|says|saith|spake|spoke|declared|declares|answered|answers|replied|replies|asked|asks|called|calls|cried|"
+            + "commanded|commands|told|tells|assured|assures|whispered|added|continued|exclaimed|insinuated|insinuates)";
+    /** "God said, If ye eat", "the Lord God called unto Adam, and said unto him,", "Jesus answered,", "The serpent said": who speaks next. */
+    private static final Pattern HOLY_SAYS = Pattern.compile("(?:\\b(?:(God|[Tt]he Lord God|[Tt]he Lord|[Tt]he Father|Jehovah|[Tt]he Most High|[Tt]he Almighty)"
+            + "|(Jesus|Christ|[Tt]he Saviour|[Tt]he Savior|[Tt]he Son of God)"
+            + "|(Satan|[Tt]he serpent|[Tt]he tempter|[Tt]he devil|Lucifer|[Tt]he deceiver|[Tt]he enemy|[Tt]he adversary))\\b)"
+            + "(?:\\s+(?:then|again|also|now|thus|boldly|quickly|calmly))?\\s+" + SAY_VERB
+            + "\\b[^.!?\u201C\u201D\"]{0,60}$");
+    /** A quoted passage that tells who speaks within it ("And he said, I heard thy voice…"): more than one speaker. */
+    private static final Pattern PASSAGE_SAYS = Pattern.compile("(?i)\\b(?:and|then)\\s+(?:he|she|they|the lord(?: god)?|god|the serpent|the woman|adam|eve)\\s+(?:said|called|answered)\\b");
+
     /** In a religious app: only God, Satan and demons keep their voices; every other speaker is read by the storyteller. */
     private static String[] holyOnly(String[] codes) {
         if (!faithApp || codes == null) return codes;
@@ -1762,6 +1805,10 @@ final class TextPrep {
             // (Judged on the line as it was printed: the words in capitals have been lowercased by now.)
             final boolean shoutLine = storyText && feelOn && !verse && lines.get(li).indexOf('"') < 0 && lines.get(li).indexOf('\u201C') < 0 && isShout(lines.get(li));
             boolean hasVerse = cleaned.indexOf('\u000E') >= 0;
+            // A religious book's own pages (Ellen White's): God, Jesus and Satan keep their voices when the sentence names them
+            // just before their words ("God said, If ye eat “ye shall surely die.”", "The serpent answers, “Ye shall not…”").
+            // (They had them only while such a page was mistaken for a Bible chapter, until 2.66.)
+            if (cast == null && bibleQuotes == null && verseCast == null && faithApp && castOn && !verse && !heading) verseCast = holyQuotes(cleaned);
             final String[] cl = cast != null ? cast[li] : bibleQuotes != null ? bibleQuotes : verseCast;
             // In a story with Tagalog in it (Taglish too) every character, and the storyteller, keep the Tagalog voice:
             // a character whose line has English words in it used to switch to the English voice and back.
