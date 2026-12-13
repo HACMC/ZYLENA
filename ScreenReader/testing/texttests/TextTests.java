@@ -838,6 +838,11 @@ public class TextTests {
             check("God's and Jesus's words named just before them get their voices", hq != null && Cast.DIVINE_CODE.equals(hq[0]) && Cast.JESUS_CODE.equals(hq[1]), java.util.Arrays.toString(hq));
             check("a quoted passage with \"And he said\" inside keeps the storyteller", TextPrep.holyQuotes("\u201CAnd the Lord God called unto Adam, and said unto him, Where art thou? And he said, I heard thy voice.\u201D") == null, "");
             check("words not named as God's keep the storyteller", TextPrep.holyQuotes("Eve received the assertion, \u201CYe shall not surely die.\u201D") == null, "");
+            String para36 = "Adam said, \u00ABThe woman whom thou gavest to be with me, she gave me of the tree.\u00BB Then the Lord said unto the serpent, \u201CBecause thou hast done this, thou art cursed.\u201D";
+            String[] wh = TextPrep.withHoly(new String[]{"", ""}, para36);
+            check("a paragraph with a Bible verse still gives the Lord's next words God's voice", wh != null && wh[0].isEmpty() && wh[1].equals(Cast.DIVINE_CODE), java.util.Arrays.toString(wh));
+            check("the verse's own voice is kept", TextPrep.withHoly(new String[]{"cd0", ""}, para36)[0].equals("cd0"), "");
+            check("no verse voices: the named ones only", TextPrep.withHoly(null, "God said, If ye eat \u201Cye shall surely die.\u201D")[0].equals(Cast.DIVINE_CODE), "");
             check("a word said twice by the translator is said with another word", d.equals("sa kaligayahan at kagalakan. Ang lakas at kapangyarihan ng Diyos. Banal, banal, banal."), d);
             check("a Bible chapter is still a Bible page", Bible.verseMode(java.util.Arrays.asList("Genesis 1", "1 In the beginning God created the heaven and the earth.",
                     "2 And the earth was without form, and void.", "3 And God said, Let there be light: and there was light.")), "");

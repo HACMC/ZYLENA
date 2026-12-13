@@ -1432,6 +1432,23 @@ final class TextPrep {
         return any ? out : null;
     }
 
+    /**
+     * A religious book's paragraph that also quotes a verse of the built-in Bible: the verse keeps what the Bible says of it, and
+     * the paragraph's other quotations still get God's, Jesus's or Satan's voice when the sentence names them (the Lord's curse on
+     * the serpent, after Adam's own words in Genesis 3:12, was read by the storyteller).
+     */
+    static String[] withHoly(String[] verseCast, String t) {
+        String[] holy = holyQuotes(t);
+        if (verseCast == null || holy == null) return verseCast != null ? verseCast : holy;
+        String[] out = verseCast.clone();
+        List<int[]> sp = Cast.quoteSpans(t, false);
+        for (int k = 0; k < out.length && k < holy.length && k < sp.size(); k++) {
+            boolean bibleVerse = t.charAt(sp.get(k)[0]) == '\u00AB';
+            if ((out[k] == null || out[k].isEmpty()) && !bibleVerse) out[k] = holy[k];
+        }
+        return out;
+    }
+
     private static final String SAY_VERB = "(?:said|says|saith|spake|spoke|declared|declares|answered|answers|replied|replies|asked|asks|called|calls|cried|"
             + "commanded|commands|told|tells|assured|assures|whispered|added|continued|exclaimed|insinuated|insinuates)";
     /** "God said, If ye eat", "the Lord God called unto Adam, and said unto him,", "Jesus answered,", "The serpent said": who speaks next. */
@@ -1808,7 +1825,7 @@ final class TextPrep {
             // A religious book's own pages (Ellen White's): God, Jesus and Satan keep their voices when the sentence names them
             // just before their words ("God said, If ye eat “ye shall surely die.”", "The serpent answers, “Ye shall not…”").
             // (They had them only while such a page was mistaken for a Bible chapter, until 2.66.)
-            if (cast == null && bibleQuotes == null && verseCast == null && faithApp && castOn && !verse && !heading) verseCast = holyQuotes(cleaned);
+            if (cast == null && bibleQuotes == null && faithApp && castOn && !verse && !heading) verseCast = withHoly(verseCast, cleaned);
             final String[] cl = cast != null ? cast[li] : bibleQuotes != null ? bibleQuotes : verseCast;
             // In a story with Tagalog in it (Taglish too) every character, and the storyteller, keep the Tagalog voice:
             // a character whose line has English words in it used to switch to the English voice and back.
