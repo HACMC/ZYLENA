@@ -39,6 +39,13 @@ jobs:
           else
             echo "::warning::No ZYLENA_KEYSTORE_B64 secret: this build uses a debug key and won't be released."
           fi
+      # Kokoro's voice engine (sherpa-onnx) is not on Maven: downloaded from its release and checked.
+      - name: Kokoro engine
+        run: |
+          mkdir -p app/libs
+          f=app/libs/sherpa-onnx-static-link-onnxruntime-1.13.8.aar
+          curl -fsSL --retry 4 -o "$f" https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.8/sherpa-onnx-static-link-onnxruntime-1.13.8.aar
+          echo "b22c3fc1b6a45666d28892bb2f7694beeb77a8362d7ebd77c1a5431ec9435471  $f" | sha256sum -c -
       - name: Build debug APK
         run: gradle assembleDebug
       - name: Forget the signing key

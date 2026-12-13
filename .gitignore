@@ -7,3 +7,6 @@ local.properties
 __pycache__/
 *.pyc
 phone-test-out/
+
+# Kokoro's engine: downloaded by CI (see the workflow), not kept in the repository.
+ScreenReader/app/libs/*.aar

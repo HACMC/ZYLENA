@@ -533,6 +533,7 @@ final class Speaker {
     void speak(List<TextPrep.Seg> segs, boolean track) {
         stop();
         if (segs.isEmpty()) return;
+        Kokoro.warmUp(ctx); // (its engine takes a few seconds to start: begun now, while the first lines are prepared)
         start(segs, track);
     }
 
@@ -617,6 +618,7 @@ final class Speaker {
     void stop() {
         boolean wasPaused = paused;
         generation++;
+        Kokoro.cancelAll();
         if (rec != null) {
             rec = null;
             Logs.d(ctx, "saving audio: stopped");
@@ -1453,13 +1455,17 @@ final class Speaker {
             final VoiceFx.Style fx0 = dsp ? VoiceFx.combine(styleFor(lang, parts.get(k)[3]), feelFx, effK) : null;
             // A man's voice for Bible text and a man's point of view; with none on the phone, the usual voice lower.
             float vm = applyVoice(lang, parts.get(k)[3]);
+            // Kokoro reads English when it is on: a voice of its own for each kind of speaker, a man's for a man, so the pitch
+            // is not lowered to make one.
+            final int kv = Kokoro.speakerFor(ctx, lang, parts.get(k)[3]);
+            if (kv >= 0) vm = 1f;
             // For the log: who reads each part and in which phone voice, whenever that changes within the run.
             if (k == 0 || !parts.get(k)[3].equals(parts.get(k - 1)[3])) {
                 String w3 = parts.get(k)[3], wv = Cast.voice(w3);
                 String label = w3.isEmpty() || w3.startsWith("~") ? "storyteller" : "m".equals(wv) ? "Bible voice"
                         : Cast.isCode(wv) ? (Cast.nameOf(wv, lang.equals(TextPrep.FIL)) == null ? wv : Cast.nameOf(wv, lang.equals(TextPrep.FIL)) + " (" + wv + ")") : w3;
                 String said = parts.get(k)[0];
-                Logs.d(ctx, "run " + i + " part " + k + ": " + label + " in " + (lastSet == null ? "the default voice" : base(lastSet.getName()))
+                Logs.d(ctx, "run " + i + " part " + k + ": " + label + " in " + (kv >= 0 ? "Kokoro " + Kokoro.NAMES[kv] : lastSet == null ? "the default voice" : base(lastSet.getName()))
                         + (vm != 1f ? " (lowered " + vm + ")" : "") + ": " + (said.length() > 50 ? said.substring(0, 50) + "\u2026" : said));
             }
             // No man's voice in this language for God's words (Tagalog on many phones): asking the voice to speak lower is
@@ -1530,7 +1536,8 @@ final class Speaker {
             // The storyteller's and the Bible voice's lines too, in an online voice, when recording ahead: no effect on them, only
             // played seamlessly, and asked again when Google sends one back in the phone's voice.
             final boolean plainAhead = fx == null && ahead && !say.trim().isEmpty() && lastSet != null && lastSet.isNetworkConnectionRequired();
-            final DeepReq deep = fx != null ? prepareDeep(say, id, fr, fp, fl * fx.vol, run, part, lastPart, gen, fx)
+            final DeepReq deep = kv >= 0 && !say.trim().isEmpty() ? prepareDeep(say, id, fr, fp, fl * (fx != null ? fx.vol : 1f), run, part, lastPart, gen, fx, kv)
+                    : fx != null ? prepareDeep(say, id, fr, fp, fl * fx.vol, run, part, lastPart, gen, fx)
                     : plainAhead ? prepareDeep(say, id, fr, fp, fl, run, part, lastPart, gen, null) : null;
             Runnable emit = () -> {
                 if (gen != generation || tts == null) return;
@@ -1768,7 +1775,12 @@ final class Speaker {
      * engine when its turn comes.
      */
     private DeepReq prepareDeep(String text, String id, float rate, float pitch, float loud, int run, int part, boolean last, int gen, VoiceFx.Style fx) {
-        if (!synthReady) initSynth();
+        return prepareDeep(text, id, rate, pitch, loud, run, part, last, gen, fx, -1);
+    }
+
+    /** kokoro: the Kokoro voice that records the line (-1: the phone's voice app does). */
+    private DeepReq prepareDeep(String text, String id, float rate, float pitch, float loud, int run, int part, boolean last, int gen, VoiceFx.Style fx, int kokoro) {
+        if (kokoro < 0 && !synthReady) initSynth();
         Voice v = lastSet; // the voice applyVoice has just given this line
         if (v == null) {
             try {
@@ -1776,6 +1788,7 @@ final class Speaker {
             } catch (Exception ignored) {
             }
         }
+        if (kokoro >= 0) v = null; // (not the voice app's: nothing to ask again, no online fallback to watch for)
         List<String> pieces = deepPieces(text, v != null && v.isNetworkConnectionRequired());
         DeepReq first = null, prev = null;
         for (int c = 0; c < pieces.size(); c++) {
@@ -1800,7 +1813,12 @@ final class Speaker {
             if (prev != null) prev.next = d;
             else first = d;
             prev = d;
-            if (synthReady && ttsSynth != null && v != null) {
+            if (kokoro >= 0) {
+                d.pre = true;
+                d.voice = "kokoro-" + Kokoro.NAMES[kokoro];
+                final String rid = d.rid;
+                Kokoro.record(ctx, d.text, kokoro, rate, d.f, (ok, why, sr) -> deepRecorded(rid, !ok, why));
+            } else if (synthReady && ttsSynth != null && v != null) {
                 d.pre = true;
                 ttsSynth.setVoice(v);
                 ttsSynth.setSpeechRate(rate);

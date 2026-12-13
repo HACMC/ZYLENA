@@ -54,6 +54,9 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = true
+            // Kokoro's engine for 64-bit phones only (nearly every phone now): the 32-bit one would add about 7 MB to
+            // the download for very few phones. On those Kokoro says it can't start and the usual voice reads.
+            excludes += ['lib/armeabi-v7a/libsherpa-onnx-jni.so']
         }
     }
 }
@@ -63,4 +66,11 @@ dependencies {
     implementation 'com.google.mlkit:text-recognition:16.0.1'
     // On-device English <-> Tagalog translation for "Translate" (the language pack downloads once).
     implementation 'com.google.mlkit:translate:17.0.3'
+    // Kokoro's English voices, made on the phone (sherpa-onnx; the voices themselves download once from Settings).
+    // The engine is not on Maven: CI downloads it into libs/ (see the workflow), checked against its known SHA-256.
+    implementation files('libs/sherpa-onnx-static-link-onnxruntime-1.13.8.aar')
+    implementation 'org.jetbrains.kotlin:kotlin-stdlib:1.9.24' // (the engine's Java side is written in Kotlin)
+    implementation platform('org.jetbrains.kotlin:kotlin-bom:1.9.24') // (one Kotlin version: older jdk7/jdk8 parts from other libraries clash with it)
+    // Unpacks the downloaded voices (.tar.bz2).
+    implementation 'org.apache.commons:commons-compress:1.21'
 }

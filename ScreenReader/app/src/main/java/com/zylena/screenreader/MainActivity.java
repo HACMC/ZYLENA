@@ -718,6 +718,38 @@ public class MainActivity extends Activity {
         warn.setPadding(Theme.dp(this, 6), Theme.dp(this, 8), Theme.dp(this, 6), 0);
         col.addView(warn);
 
+        // Kokoro: natural English voices made on the phone (downloaded once).
+        col.addView(Ui.section(this, "Kokoro English voices (offline)"));
+        LinearLayout kg = Ui.group(this);
+        kokoroRow = Ui.toggle(this, R.drawable.ic_person, "Read English with Kokoro", "", on -> {
+            if (on && !Kokoro.installed(this)) {
+                kokoroRow.sw.setChecked(false);
+                askKokoroDownload();
+                return;
+            }
+            Prefs.setFlag(this, "kokoro_on", on);
+            if (on) Kokoro.warmUp(this);
+            Logs.d(this, "Kokoro " + (on ? "on" : "off"));
+            showKokoro();
+        });
+        Ui.add(kg, kokoroRow.view);
+        kokoroTellerRow = Ui.nav(this, R.drawable.ic_person, "Kokoro storyteller voice", "", this::pickKokoroTeller);
+        Ui.add(kg, kokoroTellerRow.view);
+        kokoroRemoveRow = Ui.nav(this, R.drawable.ic_frame, "Remove the Kokoro voices", "Frees about 150 MB. The usual English voice reads again.", () ->
+                new AlertDialog.Builder(this)
+                        .setTitle("Remove the Kokoro voices?")
+                        .setMessage("English is read by the usual voice again. You can download Kokoro again later.")
+                        .setPositiveButton("Remove", (d, w) -> {
+                            Kokoro.remove(this);
+                            Logs.d(this, "Kokoro voices removed");
+                            main.postDelayed(this::showKokoro, 500);
+                        })
+                        .setNegativeButton("Cancel", null)
+                        .show());
+        Ui.add(kg, kokoroRemoveRow.view);
+        col.addView(kg);
+        showKokoro();
+
         col.addView(Ui.section(this, "Speed and pitch"));
         LinearLayout s = Ui.group(this);
         voiceSpeed = Ui.slider(this, R.drawable.ic_speed, "Speed", 0.6f, 1.8f, 0.1f, Prefs.rate(this), "%.1f×", this::setSpeed);
@@ -954,6 +986,85 @@ public class MainActivity extends Activity {
     private final List<Object[]> flagRows = new ArrayList<>(); // {row, key, default}
 
     /** An on/off row for a setting kept by its key. */
+    private Ui.Row kokoroRow, kokoroTellerRow, kokoroRemoveRow;
+    private final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
+    private String kokoroStatus = "";
+
+    /** The Kokoro rows as things are now: downloaded or not, on or off, downloading. */
+    private void showKokoro() {
+        if (kokoroRow == null) return;
+        boolean have = Kokoro.installed(this);
+        kokoroRow.sw.setChecked(Kokoro.on(this));
+        kokoroRow.setSub(Kokoro.downloading() ? kokoroStatus
+                : !have ? "Natural English voices made on the phone: no internet needed while reading, a clear voice for each character. "
+                + "Tap to download them once (about 100 MB, Wi-Fi is best). Tagalog keeps its usual voices."
+                : Kokoro.broken ? "Kokoro could not start on this phone (" + Kokoro.brokenWhy + "): the usual English voice reads."
+                : Kokoro.on(this) ? "On: English is read by Kokoro; God, Jesus, Satan, men and women each have their own voice."
+                : "Off: the usual English voice reads.");
+        kokoroTellerRow.view.setVisibility(have ? View.VISIBLE : View.GONE);
+        kokoroRemoveRow.view.setVisibility(have && !Kokoro.downloading() ? View.VISIBLE : View.GONE);
+        kokoroTellerRow.setValue(Kokoro.LABELS[Kokoro.teller(this)].replaceAll(" \\(.*", ""));
+    }
+
+    private void askKokoroDownload() {
+        if (Kokoro.downloading()) return;
+        new AlertDialog.Builder(this)
+                .setTitle("Download the Kokoro voices?")
+                .setMessage("About 100 MB, once. Wi-Fi is best. It takes a few minutes; you can keep using the phone meanwhile.")
+                .setPositiveButton("Download", (d, w) -> {
+                    Logs.d(this, "Kokoro: downloading the voices");
+                    kokoroStatus = "Starting the download\u2026";
+                    Kokoro.download(this, (what, part, over, ok) -> {
+                        kokoroStatus = what;
+                        if (over) {
+                            android.widget.Toast.makeText(this, what, android.widget.Toast.LENGTH_LONG).show();
+                            if (ok) Kokoro.warmUp(this);
+                        }
+                        showKokoro();
+                    });
+                    showKokoro();
+                })
+                .setNegativeButton("Not now", null)
+                .show();
+    }
+
+    /** The storyteller's Kokoro voice: each one is heard as it is picked. */
+    private void pickKokoroTeller() {
+        int now = Kokoro.teller(this);
+        new AlertDialog.Builder(this)
+                .setTitle("Kokoro storyteller voice")
+                .setSingleChoiceItems(Kokoro.LABELS, now, (d, w) -> {
+                    Prefs.setFloat(this, "kokoro_teller", w);
+                    Logs.d(this, "Kokoro storyteller: " + Kokoro.NAMES[w]);
+                    showKokoro();
+                    hearKokoro(w);
+                })
+                .setPositiveButton("Done", null)
+                .show();
+    }
+
+    private android.media.MediaPlayer kokoroPlayer;
+
+    private void hearKokoro(int voice) {
+        if (!Kokoro.on(this)) return;
+        java.io.File f = new java.io.File(getCacheDir(), "kokoro-sample.wav");
+        Kokoro.record(this, "In the beginning God created the heaven and the earth. And the earth was without form, and void.", voice, Prefs.rate(this), f, (ok, why, sr) -> {
+            if (!ok || isFinishing()) {
+                if (!ok) android.widget.Toast.makeText(this, why, android.widget.Toast.LENGTH_SHORT).show();
+                return;
+            }
+            try {
+                if (kokoroPlayer != null) kokoroPlayer.release();
+                kokoroPlayer = new android.media.MediaPlayer();
+                kokoroPlayer.setDataSource(f.getPath());
+                kokoroPlayer.prepare();
+                kokoroPlayer.start();
+            } catch (Exception e) {
+                android.widget.Toast.makeText(this, "Could not play the sample", android.widget.Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
     private View flagRow(int icon, String title, String sub, String key, boolean def) {
         Ui.Row r = Ui.toggle(this, icon, title, sub, on -> Prefs.setFlag(this, key, on));
         flagRows.add(new Object[]{r, key, def});
