@@ -97,7 +97,7 @@ final class ScreenText {
         return st.lines;
     }
 
-    private static boolean buttonClass(AccessibilityNodeInfo n) {
+    static boolean buttonClass(AccessibilityNodeInfo n) {
         CharSequence c = n.getClassName();
         if (c == null) return false;
         String s = c.toString();

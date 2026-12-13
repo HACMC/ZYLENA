@@ -1453,6 +1453,10 @@ public class ReaderService extends AccessibilityService {
             sh.lines.add(ls.get(i));
             sh.rects.add(r);
         }
+        if (titleLook) {
+            titleLook = false;
+            addTitle(root, sh);
+        }
         sh.noUp = !canScroll(list, false);
         if (!sh.noUp) upSeen = true;
         // An app that never offers "scroll up" (EGW Writings) can't say it is at the top; the page not moving does.
@@ -1539,8 +1543,62 @@ public class ReaderService extends AccessibilityService {
         Logs.d(this, "whole page: scanning before reading in " + pkg);
         updateButtonIcon();
         showBanner("Scanning the page\u2026 please wait");
-        toTop(gen, 0, () -> scanStep(gen, null));
+        toTop(gen, 0, () -> {
+            titleLook = true;
+            scanStep(gen, null);
+        });
         return true;
+    }
+
+    /** The scan's first look, at the page's top: the chapter's title above the first paragraph is taken too. */
+    private volatile boolean titleLook;
+
+    /**
+     * The chapter's title, shown above the first paragraph at the page's top but outside the text the scan reads (EGW Writings
+     * puts it in the screen's header, apart from the chapter's text, and "The Plan of Salvation" could look like a button's
+     * label): put first, so the title is heard and you know the next chapter has begun. Only plain text below the app's
+     * title bar is taken, never a button; at most three lines.
+     */
+    private void addTitle(AccessibilityNodeInfo root, Shot sh) {
+        int firstTop = Integer.MAX_VALUE;
+        for (Rect r : sh.rects) if (r.top >= sh.view.top - 2) firstTop = Math.min(firstTop, r.top);
+        if (firstTop == Integer.MAX_VALUE || firstTop < sh.view.top + Theme.dp(this, 16)) return;
+        java.util.Set<String> have = new java.util.HashSet<>();
+        for (String l : sh.lines) have.add(key(l));
+        List<String> found = new ArrayList<>();
+        List<Rect> where = new ArrayList<>();
+        java.util.ArrayDeque<AccessibilityNodeInfo> todo = new java.util.ArrayDeque<>();
+        todo.add(root);
+        Rect b = new Rect();
+        int visited = 0;
+        while (!todo.isEmpty() && visited++ < 3000) {
+            AccessibilityNodeInfo n = todo.poll();
+            if (!n.isVisibleToUser()) continue;
+            n.getBoundsInScreen(b);
+            String t = ScreenText.ownText(n).trim();
+            if (!t.isEmpty() && !ScreenText.buttonClass(n) && b.top >= sh.view.top && b.bottom <= firstTop + Theme.dp(this, 4)
+                    && b.left < sh.view.right && b.right > sh.view.left && b.width() >= sh.view.width() / 5 // (a count beside an icon, "1.2K", is narrow)
+                    && t.length() >= 3 && t.length() <= 100 && t.chars().anyMatch(Character::isLetter)
+                    && have.add(key(t))) {
+                found.add(t);
+                where.add(new Rect(b));
+                continue; // (its children repeat it)
+            }
+            for (int i = 0; i < n.getChildCount(); i++) {
+                AccessibilityNodeInfo c = n.getChild(i);
+                if (c != null) todo.add(c);
+            }
+        }
+        if (found.isEmpty() || found.size() > 3) return; // more than that is not a title: a menu, a list
+        // In order down the screen, before the page's own text.
+        Integer[] idx = new Integer[found.size()];
+        for (int i = 0; i < idx.length; i++) idx[i] = i;
+        java.util.Arrays.sort(idx, (x, y) -> Integer.compare(where.get(x).top, where.get(y).top));
+        for (int i = idx.length - 1; i >= 0; i--) {
+            sh.lines.add(0, found.get(idx[i]));
+            sh.rects.add(0, where.get(idx[i]));
+        }
+        Logs.d(this, "whole page: its title too: " + Logs.snip(String.join(" | ", found)));
     }
 
     /** Same app, and every paragraph on screen is one the last scan found: no need to scan again. */
