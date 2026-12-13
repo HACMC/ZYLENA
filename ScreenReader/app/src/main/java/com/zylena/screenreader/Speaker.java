@@ -1988,10 +1988,36 @@ final class Speaker {
         return gain;
     }
 
-    /** For the log: how much a sentence recorded ahead was turned up or down to match the ones before it. */
+    /** For the log: how much a sentence recorded ahead was turned up or down to match the ones before it, and its start lifted. */
     private static String evenNote(float[] st) {
-        if (st == null || st[2] <= 0 || Math.abs(st[2] - 1f) < 0.05f) return "";
-        return String.format(java.util.Locale.US, ", turned %s %.1fx to match", st[2] > 1f ? "up" : "down", st[2] > 1f ? st[2] : 1f / st[2]);
+        if (st == null) return "";
+        String lift = st.length > 7 && st[7] > 0 ? String.format(java.util.Locale.US, ", its start (%.2fx as loud as the rest) lifted", st[7]) : "";
+        if (st[2] <= 0 || Math.abs(st[2] - 1f) < 0.05f) return lift;
+        return String.format(java.util.Locale.US, ", turned %s %.1fx to match", st[2] > 1f ? "up" : "down", st[2] > 1f ? st[2] : 1f / st[2]) + lift;
+    }
+
+    /**
+     * The first words of a sentence brought up to the loudness of the rest of it. The owner hears every new sentence start
+     * quietly after a full stop (Google's online voice starts softly and grows): the first 0.7 s of speech is compared with
+     * the rest and, when clearly softer, turned up (1.6 times at most, never so loud that it is cut), easing back over 0.3 s.
+     * Returns how loud the start was beside the rest when it was lifted, else 0.
+     */
+    static float liftStart(short[] pcm, int sr, int first) {
+        int head = sr * 7 / 10, ease = sr * 3 / 10;
+        if (first < 0 || first + head + sr >= pcm.length) return 0f; // (a short sentence: nothing to compare with)
+        float start = VoiceFx.speechLoudness(java.util.Arrays.copyOfRange(pcm, first, first + head), sr);
+        float rest = VoiceFx.speechLoudness(java.util.Arrays.copyOfRange(pcm, first + head, pcm.length), sr);
+        if (start <= 0 || rest <= 0 || start >= rest * 0.85f) return 0f;
+        float gain = Math.min(1.6f, rest / start);
+        int peak = 1;
+        for (int i = first; i < first + head + ease && i < pcm.length; i++) peak = Math.max(peak, Math.abs(pcm[i]));
+        gain = Math.min(gain, Math.max(1f, 31000f / peak));
+        if (gain < 1.08f) return 0f;
+        for (int i = 0; i < first + head + ease && i < pcm.length; i++) {
+            float g = i < first + head ? gain : gain + (1f - gain) * (i - first - head) / (float) ease;
+            pcm[i] = (short) Math.max(-32768, Math.min(32767, Math.round(pcm[i] * g)));
+        }
+        return start / rest;
     }
 
     /** The recording is in a lower sound quality than this online voice comes at: Google made it with the phone's voice. */
@@ -2082,7 +2108,7 @@ final class Speaker {
             short[] out = null;
             int sr = 0;
             String err = null;
-            float[] stats = new float[7];
+            float[] stats = new float[8];
             int end = 0;
             try {
                 java.io.File src = d.useBackup && d.backup != null ? d.backup : d.f;
@@ -2108,7 +2134,10 @@ final class Speaker {
                     pcm = mono;
                 }
                 out = d.fx == null ? plainSpan(pcm, sr, stats) : VoiceFx.process(pcm, sr, d.fx, d.fx.level, d.fx.presence, stats);
-                if (d.fx == null) stats[2] = evenOut(out, sr, !d.phoneKept && !d.useBackup);
+                if (d.fx == null) {
+                    stats[2] = evenOut(out, sr, !d.phoneKept && !d.useBackup);
+                    stats[7] = liftStart(out, sr, (int) stats[5]);
+                }
                 // The silence the voice puts before the first word is taken off (all but a breath), so the voice comes in at once.
                 int from = Math.max(0, (int) stats[5] - sr * 30 / 1000);
                 end = stats[6] > stats[5] ? (int) stats[6] - from : out.length - from;

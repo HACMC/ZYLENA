@@ -636,14 +636,21 @@ final class TextPrep {
         StringBuffer sb = new StringBuffer();
         while (m.find()) {
             String w = m.group(1), other = SAME_MEANING.get(w.toLowerCase(Locale.ROOT));
-            String rep = other == null ? w : w + m.group(2) + (Character.isUpperCase(m.group(3).charAt(0)) ? Character.toUpperCase(other.charAt(0)) + other.substring(1) : other);
+            // The second one may carry the linker ("masaya at masayang mga awit"): the other word gets it too.
+            String link = m.group(3).substring(w.length());
+            String rep;
+            if (other == null) rep = link.isEmpty() ? w : m.group(); // (with a linker and no other word: left as it is)
+            else {
+                if (!link.isEmpty()) other = other + ("aeiou".indexOf(other.charAt(other.length() - 1)) >= 0 ? "ng" : other.endsWith("n") ? "g" : " na");
+                rep = w + m.group(2) + (Character.isUpperCase(m.group(3).charAt(0)) ? Character.toUpperCase(other.charAt(0)) + other.substring(1) : other);
+            }
             m.appendReplacement(sb, java.util.regex.Matcher.quoteReplacement(rep));
         }
         m.appendTail(sb);
         return sb.toString();
     }
 
-    private static final Pattern DOUBLE = Pattern.compile("(?<![\\p{L}-])(\\p{L}[\\p{L}-]{2,})(\\s(?:at|o|and|or)\\s)(\\1)(?![\\p{L}-])", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    private static final Pattern DOUBLE = Pattern.compile("(?<![\\p{L}-])(\\p{L}[\\p{L}-]{2,})(\\s(?:at|o|and|or)\\s)(\\1(?:ng|g)?)(?![\\p{L}-])", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     // ("Banal, banal, banal": a word said again after a comma is meant, and kept.)
     private static final java.util.Map<String, String> SAME_MEANING = new java.util.HashMap<>();
     static {
