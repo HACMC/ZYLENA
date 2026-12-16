@@ -832,6 +832,20 @@ public class TextTests {
             String d2 = TextPrep.noDoubles("para sa masaya at masayang mga awit");
             check("a word said twice with its linker gets another word with the linker", d2.equals("para sa masaya at maligayang mga awit"), d2);
             // The 12-13 log: in an EGW book God and Satan had no voices once its pages were no longer taken for Bible chapters.
+            // Revelation 10 (Tagalog): God speaks only as the voice from heaven; John's own telling and the angel's words are not his.
+            java.util.List<String> rev10 = java.util.Arrays.asList(
+                    "At pagkaugong ng pitong kulog, ay isusulat ko sana: at narinig ko ang isang tinig na mula sa langit, na nagsasabi, Tatakan mo ang mga bagay na sinalita ng pitong kulog, at huwag mong isulat.",
+                    "At ang anghel na aking nakita na nakatayo sa ibabaw ng dagat at sa ibabaw ng lupa ay itinaas ang kaniyang kanang kamay sa langit,",
+                    "At ang tinig na aking narinig na mula sa langit, ay muling nagsalita sa akin, at nagsabi, Humayo ka, kunin mo ang aklat na bukas na nasa kamay ng anghel na nakatayo sa ibabaw ng dagat at sa ibabaw ng lupa.",
+                    "At ako'y naparoon sa anghel na nagsabi ako sa kaniya na ibigay sa akin ang maliit na aklat. At kaniyang sinabi sa akin, Kunin mo ito, at ito'y kanin mo; at papapaitin ang iyong tiyan, datapuwa't sa iyong bibig ay magiging matamis na gaya ng pulot",
+                    "At kinuha ko ang maliit na aklat sa kamay ng anghel, at aking kinain; at sa aking bibig ay matamis na gaya ng pulot: at nang aking makain, ay pumait ang aking tiyan.",
+                    "At sinasabi nila sa akin, Dapat kang manghulang muli sa maraming mga bayan at mga bansa at mga wika at mga hari.");
+            BibleCast.forget();
+            BibleCast.Result[] rv = BibleCast.annotateChapter(rev10, 0);
+            java.util.function.IntPredicate god = k -> rv[k] != null && java.util.Arrays.asList(rv[k].codes).contains("cd0");
+            check("Revelation 10: the voice from heaven is God", god.test(0) && god.test(2), "");
+            check("Revelation 10: \"the angel which I saw\" and \"kinuha ko\" are John telling, not God", !god.test(1) && !god.test(4), "");
+            check("Revelation 10: the angel's \"Kunin mo ito\" and \"Dapat kang manghulang\" are not God's", !god.test(3) && !god.test(5), "");
             String[] hq = TextPrep.holyQuotes("She answers his question, \u201CWe may eat of the fruit.\u201D The serpent answers, \u201CYe shall not surely die.\u201D");
             check("in a religious book the serpent's words get Satan's voice, Eve's the storyteller's", hq != null && hq[0].isEmpty() && hq[1].contains("^villain"), java.util.Arrays.toString(hq));
             hq = TextPrep.holyQuotes("God said, If ye eat \u201Cye shall surely die.\u201D Jesus said unto them, \u201CPeace be unto you.\u201D");

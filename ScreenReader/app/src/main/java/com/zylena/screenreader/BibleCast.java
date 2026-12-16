@@ -277,6 +277,8 @@ final class BibleCast {
         for (int vi = 0; vi < verses.size(); vi++) {
             String v = verses.get(vi);
             if (v.isEmpty()) continue;
+            st.prevVerse = st.curVerse;
+            st.curVerse = v;
             {
                 final int o = origin.get(vi);
                 if (vi >= context && oStart[o] < 0) {
@@ -828,6 +830,10 @@ final class BibleCast {
     /** Words that speak of God or bless him: "I fear the LORD", "Blessed be thou, Lord God", "Panginoong Dios ng Israel". */
     private static final Pattern OF_THE_LORD = Pattern.compile("(?i)(?<![\\p{L}])(?:i|we)\\s+(?:do\\s+|will\\s+|have\\s+)?(?:fear|serve|worship|trust\\s+in|thank|praise|bless|beseech)\\s+(?:thee,?\\s+)?(?:the\\s+)?(?:lord|god)|^\\W*blessed\\s+be\\s+(?:thou|the\\s+lord)|^\\W*(?:pinuri|purihin)\\s+(?:ang|ka)");
     private static final Pattern SHE_SAID = Pattern.compile("(?i)(?<![\\p{L}])she\\s+(?:said|saith|answered|cried|spake)(?![\\p{L}])");
+    /** "And I went unto the angel, and said unto him,": the one telling speaks. */
+    private static final Pattern I_WENT_SAID = Pattern.compile("(?i)^\\W*(?:and\\s+|at\\s+)?(?:i\\s+\\p{L}+|ako'?y\\s+\\p{L}+)[^.!?]{0,120}(?:and\\s+said|at\\s+nagsabi\\s+ako|nagsabi\\s+ako)(?![\\p{L}])");
+    /** Brought in by "he" or "they" alone: "And he said unto me,", "At kaniyang sinabi sa akin,", "At sinasabi nila sa akin,". */
+    private static final Pattern PRONOUN_SAID = Pattern.compile("(?i)(?<![\\p{L}])(?:(?:he|they)\\s+(?:said|saith|say)|(?:kaniyang|kanilang)\\s+(?:sinabi|sinasabi)|(?:sinabi|sinasabi|nagsabi)\\s+(?:niya|nila))(?![\\p{L}])");
     private static final Pattern ANGEL = Pattern.compile("(?i)(?<![\\p{L}])(?:angel|anghel)(?![\\p{L}])");
     private static final Pattern SMALL_LORD = Pattern.compile("(?<![\\p{L}])(?:lord|lords|panginoon)(?![\\p{L}])");
     /** "the Spirit said unto Philip" is the Holy Spirit; an unclean spirit is written small ("the evil spirit", "ang espiritu"). */
@@ -892,6 +898,9 @@ final class BibleCast {
     private static final Pattern SAITH_TAG =Pattern.compile("(?i)^\\W*(?:saith|sayeth|says|sabi|ang\\s+sabi)(?![\\p{L}])");
     private static final Pattern HEAD_FIRST = Pattern.compile("(?i)^\\W*(?:for\\s+|and\\s+|at\\s+|sapagka't\\s+|behold,?\\s+)?(?:i|ako|ako'y|my|aking|ang\\s+aking)(?![\\p{L}])");
     private static final Pattern SEER = Pattern.compile("(?i)^\\W*(?:and\\s+|at\\s+|then\\s+|nang\\s+)?(?:i\\s+(?:saw|turned|heard|looked|fell|beheld|was|wept|took)|ako'?y\\s+(?:lumingon|tumingin|nakakita|nakarinig|nahulog|napasa|umiyak|kumuha)|nakita\\s+ko|narinig\\s+ko|nang\\s+ako'?y\\s+\\p{L}+)(?![\\p{L}])");
+    /** The seer telling what he himself saw, heard or did, in the past: story, though it says "I". */
+    private static final Pattern SEEN_BY_ME = Pattern.compile("(?i)(?<![\\p{L}])(?:(?:which|that|whom)\\s+i\\s+(?:saw|heard|beheld)|na\\s+aking\\s+(?:nakita|narinig|namasdan)|"
+            + "^\\W*(?:and\\s+|at\\s+)?(?:i\\s+(?:went|came|took|ate|did\\s+eat)|ako'?y\\s+(?:naparoon|pumaroon|lumapit|yumaon|kumain)|(?:kinuha|kinain|tinanggap|isinulat|sinukat)\\s+ko))(?![\\p{L}])");
     private static final Pattern SECOND = Pattern.compile("(?i)(?<![\\p{L}'])(?:thou|thee|thy|you|ye|your|ikaw|ka|mo|iyo|iyong|inyo|inyong|kayo)(?![\\p{L}])");
     /** The one John sees in Revelation 1: "one like unto the Son of man", "isang katulad ng isang anak ng tao". */
     private static final Pattern SON_OF_MAN = Pattern.compile("(?i)(?:like\\s+(?:unto\\s+)?(?:the\\s+)?son\\s+of\\s+man|katulad\\s+ng\\s+(?:isang\\s+)?anak\\s+ng\\s+tao)");
@@ -921,6 +930,8 @@ final class BibleCast {
         String head = v.length() > 140 ? v.substring(0, 140) : v;
         // The seer's own telling ("And I turned to see the voice", "At ako'y lumingon"): first person, but story, not talk to somebody.
         if (SEER.matcher(head).find() && !SECOND.matcher(head).find()) return true;
+        // "And the angel which I saw stand upon the sea…", "At kinuha ko ang maliit na aklat…" (Revelation 10): John tells what he saw and did.
+        if (SEEN_BY_ME.matcher(head).find() && !SECOND.matcher(head).find()) return true;
         return !TALK.matcher(head).find();
     }
 
@@ -966,6 +977,7 @@ final class BibleCast {
             return hit >= 3 && hit * 2 >= n;
         }
         String lastActor; // who the last verse of story (no one speaking in it) told of
+        String prevVerse = "", curVerse = ""; // the verse before this one, and this one
         boolean lastToPronoun; // the last words were said "unto him" / "unto her": the one spoken to will answer
         String mentioned; // "jesus" or "father" when the verses have spoken of him lately
         boolean gospelSeen; // the verses read so far are about Jesus and his disciples: "the Lord" is Jesus
@@ -1249,6 +1261,19 @@ final class BibleCast {
             // "the angel of the Lord appeareth to Joseph in a dream, saying,": in the New Testament an angel, not the Lord himself.
             if (newTestament && ("father".equals(key) || "jesus".equals(key)) && ANGEL_OF.matcher(lead(before, before.length(), 110) + " " + rawIntro).find()
                     && !ANGEL_TO.matcher(rawIntro).find() && !DIVINE_SAYS.matcher(rawIntro).find()) key = "angel";
+            // "And I went unto the angel, and said unto him, Give me the little book": the seer's own words, not God's.
+            if ("father".equals(key) && I_WENT_SAID.matcher(lead(before, before.length(), 160) + " " + rawIntro).find() && !FATHER.matcher(rawIntro).find()) key = "#" + (++anon);
+            // "At ako'y naparoon sa anghel… At kaniyang sinabi sa akin,", "And he said unto me," after the angel was named (Revelation 10):
+            // the angel, not the voice from heaven heard before him.
+            if ("father".equals(key) && !FATHER.matcher(rawIntro).find() && !VOICE_SPAKE.matcher(rawIntro).find() && PRONOUN_SAID.matcher(rawIntro).find()) {
+                String near = prevVerse + " " + lead(before, before.length(), 300) + " " + rawIntro;
+                int a = -1, f = -1;
+                Matcher am = ANGEL.matcher(near);
+                while (am.find()) a = am.start();
+                Matcher fm = FATHER.matcher(near);
+                while (fm.find()) f = fm.start();
+                if (a > f) key = "angel";
+            }
             // "And he sent them to Bethlehem, and said, Go and search diligently for the young child": spoken of the child Jesus, not by him.
             if ("jesus".equals(key) && !JESUS.matcher(rawIntro).find() && INFANT.matcher(speechNow).find())
                 key = focus != null && focusAge <= 1 && isName(focus) && !"jesus".equals(focus) ? focus : "#" + (++anon);
