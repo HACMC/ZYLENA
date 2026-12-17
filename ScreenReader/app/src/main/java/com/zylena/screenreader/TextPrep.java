@@ -305,8 +305,14 @@ final class TextPrep {
             for (String[] p : userSay) if (p[0].equalsIgnoreCase(VOICE_SAY[i][0])) mine = true;
             if (!mine) s = VOICE_SAY_P[i].matcher(s).replaceAll(java.util.regex.Matcher.quoteReplacement(VOICE_SAY[i][1]));
         }
+        // "karne ng usa" (venison): the deer, not the "U.S.A." the voice made of it. Only written small, so the country stays.
+        boolean mineUsa = false;
+        for (String[] p : userSay) if (p[0].equalsIgnoreCase("usa")) mineUsa = true;
+        if (!mineUsa) s = USA_DEER.matcher(s).replaceAll("u-sa");
         return s;
     }
+
+    private static final Pattern USA_DEER = Pattern.compile("(?<![\\p{L}\\d'\u2019-])usa(?![\\p{L}\\d'\u2019-])");
 
     /**
      * Learning from "Fix a word": when the owner has split two a's apart in their own fixes ("bulaan" = "bula-an"), the voice runs
