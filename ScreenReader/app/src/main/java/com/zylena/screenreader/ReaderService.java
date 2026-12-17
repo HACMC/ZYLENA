@@ -434,6 +434,12 @@ public class ReaderService extends AccessibilityService {
         }
         String check = TextPrep.wordsToCheck(out);
         if (!check.isEmpty()) Logs.d(this, "words to listen for: " + check);
+        // A page reading went on to by itself: a soft chime first, the way a radio drama marks a new chapter, so you know
+        // without looking that the next one has begun (Settings, Reading: "A chime when the next page begins").
+        if (turnedTo && !out.isEmpty() && out.get(0).sfx.isEmpty() && Prefs.flag(this, "chapter_chime", true)) {
+            out.get(0).sfx = "chapter";
+            Logs.d(this, "next page: a chime before it");
+        }
         return out;
     }
 

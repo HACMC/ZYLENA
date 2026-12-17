@@ -639,6 +639,9 @@ public class MainActivity extends Activity {
                 "Shortly before the last paragraph ends, the next page is opened and scanned, so reading goes on without a wait.",
                 "early_turn", true));
         Ui.add(np, numSlider(R.drawable.ic_clock, "How early the page is turned", 3f, 20f, 1f, "early_seconds", 9f, "%.0f s"));
+        Ui.add(np, flagRow(R.drawable.ic_eq, "A chime when the next page begins",
+                "When reading goes on to the next page or chapter by itself, three soft bells come first, so you know it has begun without looking.",
+                "chapter_chime", true));
         col.addView(np);
 
         col.addView(Ui.section(this, "Open & read"));
@@ -866,7 +869,7 @@ public class MainActivity extends Activity {
         Ui.add(t, flagRow(R.drawable.ic_person, "More natural rhythm",
                 "Each sentence is said a few percent faster or slower and a little higher or lower, and the pauses between paragraphs and sentences are not all "
                         + "the same, so it sounds less like a machine reading. A story's narration is told a touch slower. Off: every sentence is said the same way.", "natural", true));
-        Ui.add(t, numSlider(R.drawable.ic_clock, "Pause when the voice changes", 0f, 1f, 0.05f, "pause_voice", 0f, "%.2f s"));
+        Ui.add(t, numSlider(R.drawable.ic_clock, "Pause when the voice changes", 0f, 1f, 0.05f, "pause_voice", 0.25f, "%.2f s"));
         col.addView(t);
 
         col.addView(Ui.section(this, "Internet and translation"));

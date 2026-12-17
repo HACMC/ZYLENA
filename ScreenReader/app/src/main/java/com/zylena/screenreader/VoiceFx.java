@@ -516,6 +516,16 @@ final class VoiceFx {
      * looked at a few thousandths of a second ahead), instead of bending the wave, which roughens a voice. Returns the share
      * of the sound that had to be turned down.
      */
+    /** The sound turned up or down by this much, its peaks held in smoothly (never cut). */
+    static short[] gained(short[] in, int rate, float gain) {
+        float[] z = new float[in.length];
+        for (int i = 0; i < in.length; i++) z[i] = in[i] / 32768f * gain;
+        limit(z, rate, 0.92f);
+        short[] out = new short[z.length];
+        for (int i = 0; i < z.length; i++) out[i] = (short) Math.max(-32768, Math.min(32767, Math.round(z[i] * 32768f)));
+        return out;
+    }
+
     private static float limit(float[] z, int rate, float ceil) {
         int n = z.length, look = Math.max(2, rate * 4 / 1000), half = look / 2;
         float peak = 0;

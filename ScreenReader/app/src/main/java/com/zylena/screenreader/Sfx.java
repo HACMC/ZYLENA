@@ -340,6 +340,12 @@ final class Sfx {
         Who w = who(parts.length > 1 ? parts[1] : "u", parts.length > 2 ? parts[2] : "adult");
         float[] b;
         switch (name) {
+            case "chapter": // a new page or chapter begins: three soft rising bells (not the two of a scene change)
+                b = buf(1.7f);
+                bell(b, 0.0f, 659f, 1.2f, 0.26f);
+                bell(b, 0.18f, 784f, 1.2f, 0.24f);
+                bell(b, 0.36f, 988f, 1.3f, 0.22f);
+                break;
             case "scene":
                 b = buf(1.8f);
                 bell(b, 0.0f, 523f, 1.4f, 0.45f);

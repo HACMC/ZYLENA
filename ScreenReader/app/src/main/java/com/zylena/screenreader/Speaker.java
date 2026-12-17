@@ -1406,7 +1406,8 @@ final class Speaker {
             }
             if (v.indexOf(",") > 0) Logs.d(ctx, "voices in run " + i + ": " + v);
         }
-        long change = (long) (Prefs.num(ctx, "pause_voice", 0f) * 1000);
+        // A short beat when another voice takes over, as actors leave in a radio drama (0.25 s unless changed in Settings).
+        long change = (long) (Prefs.num(ctx, "pause_voice", 0.25f) * 1000);
         float pitch = Prefs.pitch(ctx), strength = Prefs.toneStrength(ctx);
         // A heading is announced, and a paragraph that is one quotation (a memory verse) is read with care:
         // both a little lower and slower. They are whole runs already, so no extra pause comes of it.
@@ -2126,7 +2127,7 @@ final class Speaker {
             short[] out = null;
             int sr = 0;
             String err = null;
-            float[] stats = new float[8];
+            float[] stats = new float[9];
             int end = 0;
             try {
                 java.io.File src = d.useBackup && d.backup != null ? d.backup : d.f;
@@ -2154,6 +2155,19 @@ final class Speaker {
                 out = d.fx == null ? plainSpan(pcm, sr, stats) : VoiceFx.process(pcm, sr, d.fx, d.fx.level, d.fx.presence, stats);
                 if (d.fx == null) {
                     stats[2] = evenOut(out, sr, !d.phoneKept && !d.useBackup);
+                    stats[7] = liftStart(out, sr, (int) stats[5]);
+                } else {
+                    // God's, Jesus's or a character's voice at the storyteller's loudness, as in a radio drama: a hand-off
+                    // between them is not a jump in volume (each was levelled its own way before, silences counted in).
+                    float now = VoiceFx.speechLoudness(out, sr), teller = plainLoud;
+                    if (now > 0 && teller > 0) {
+                        float kind = Math.max(0.75f, Math.min(1.3f, d.fx.level / 0.17f)); // (a whisper stays softer, a shout louder)
+                        float g = Math.max(0.7f, Math.min(1.5f, teller * kind / now));
+                        if (Math.abs(g - 1f) >= 0.06f) {
+                            out = VoiceFx.gained(out, sr, g);
+                            stats[8] = g;
+                        }
+                    }
                     stats[7] = liftStart(out, sr, (int) stats[5]);
                 }
                 // The silence the voice puts before the first word is taken off (all but a breath), so the voice comes in at once.
@@ -2267,6 +2281,14 @@ final class Speaker {
         releaseHeld(d.gen, false);
     }
 
+    /** For the log: how a character's voice was brought to the storyteller's loudness, and its start lifted. */
+    private static String tellerNote(float[] st) {
+        if (st == null || st.length < 9) return "";
+        String lift = st[7] > 0 ? String.format(java.util.Locale.US, ", its start (%.2fx as loud as the rest) lifted", st[7]) : "";
+        if (st[8] <= 0) return lift;
+        return String.format(java.util.Locale.US, "; to the storyteller's loudness: %s %.1fx", st[8] > 1f ? "up" : "down", st[8] > 1f ? st[8] : 1f / st[8]) + lift;
+    }
+
     /** For the log: how loud the recording was, how much it was turned up or down, and how much the peaks had to be held in. */
     static String levels(float[] st) {
         if (st == null) return "";
@@ -2302,7 +2324,7 @@ final class Speaker {
             tr.play();
             Logs.d(ctx, (d.fx == null ? "ahead: " : "voice fx: ") + fxName(d) + ", " + Math.round(frames * 1000f / sr) + " ms, " + sr + " Hz, voice " + d.voice
                     + (d.pre ? " (recorded ahead)" : "") + (d.tries > 0 ? " (asked " + (d.tries + 1) + " times)" : "")
-                    + (d.fx == null ? evenNote(d.stats) : levels(d.stats)));
+                    + (d.fx == null ? evenNote(d.stats) : levels(d.stats) + tellerNote(d.stats)));
             // The track is let go once all of it has been heard, the room ringing on after the last word too.
             main.postDelayed(() -> {
                 if (!deepTracks.remove(tr)) return; // stopped meanwhile, and let go of then
