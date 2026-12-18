@@ -862,6 +862,20 @@ public class TextTests {
             check("a word said twice by the translator is said with another word", d.equals("sa kaligayahan at kagalakan. Ang lakas at kapangyarihan ng Diyos. Banal, banal, banal."), d);
             check("a Bible chapter is still a Bible page", Bible.verseMode(java.util.Arrays.asList("Genesis 1", "1 In the beginning God created the heaven and the earth.",
                     "2 And the earth was without form, and void.", "3 And God said, Let there be light: and there was light.")), "");
+            List<String> sstue = java.util.Arrays.asList("TUESDAY, DECEMBER 15", "Mga Kaloob ng Espiritu",
+                    "Upang gumana nang maayos ang iglesya ni Cristo, ibinigay ng Banal na Espiritu ang iba't ibang kaloob sa mga mananampalataya, at ang bawat isa ay may kani-kaniyang tungkulin sa katawan ni Cristo para sa ikabubuti ng lahat.",
+                    "Basahin ang Efeso 4:11\u201314. Bakit ibinigay ng Diyos ang mga kaloob na ito sa iglesya? Paano nakakatulong ang mga kaloob ng propesiya para isagawa ang mga panukala ng Diyos sa iglesya?",
+                    "Ang layunin ng lahat ng espirituwal na kaloob ay palakasin at itaguyod ang iglesya, pati na rin ipahayag ang ebanghelyo. Isinama ni Pablo ang kaloob ng propesiya sa lahat ng apat na listahan.",
+                    "Ating pansinin ang ilang pangkalahatang katangian ng mga propeta sa Biblia:",
+                    "1. Ang mga propeta ay tinawag ng Diyos (tingnan ang 1 Hari 19:16; Jeremias 1:5).",
+                    "2. Nagsasalita ang Diyos sa kanila sa pamamagitan ng mga pangitain at panaginip.",
+                    "3. Ang mga Kasulatan ay nagpapaliwanag sa mga pisikal na nangyayari sa propeta habang nasa pangitain.",
+                    "4. Ipinapaalam ng propeta ang kanyang mensahe sa iba nang pasalita o pasulat.",
+                    "5. Ang mensahe ng mga propeta ay naaayon sa mga naunang kapahayagan.",
+                    "Si Satanas ay laging nagsisikap na gayahin ang makadiyos na kaloob ng propesiya, kaya dapat nating subukin ang bawat propeta ayon sa Kasulatan at huwag basta maniwala sa bawat espiritu na nagsasabing galing siya sa Diyos.");
+            check("a lesson's numbered points are not Bible verses", !Bible.verseMode(sstue), "verse mode");
+            check("a Bible chapter numbered 1. 2. 3. is still a Bible page", Bible.verseMode(java.util.Arrays.asList("Genesis 1", "1. In the beginning God created the heaven and the earth.",
+                    "2. And the earth was without form, and void.", "3. And God said, Let there be light: and there was light.")), "");
         }
 
 

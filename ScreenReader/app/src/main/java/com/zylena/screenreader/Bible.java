@@ -119,6 +119,8 @@ final class Bible {
     private static final Pattern NUM_RANGE = Pattern.compile(
             "(?<![\\d:.,\\-–—])(?<!\\d)([1-9]\\d{0,3})\\s?[-–—]\\s?([1-9]\\d{0,3})(?![\\d:\\-–—])");
     private static final Pattern LEAD = Pattern.compile("^(\\d{1,3})\\s*[.)]?\\s*(?=[\\p{L}“\"‘'(\\[])");
+    /** A list's number: "1. Ang…", "2) Nagsasalita…" (a verse number has no point after it). */
+    private static final Pattern LIST_MARK = Pattern.compile("^\\d{1,3}[.)]\\s+\\p{L}");
     private static final Pattern STANDALONE = Pattern.compile("^\\d{1,3}(?:\\s?[-–—,]\\s?\\d{1,3})*[.)]?$");
     private static final Pattern INLINE = Pattern.compile("(?<=[.!?;:,”’\"')])\\s+(\\d{1,3})\\s+(?=[\\p{Lu}“\"‘'(])");
     private static final Pattern SUPER = Pattern.compile("[\\u00B9\\u00B2\\u00B3\\u2070-\\u2079]+");
@@ -811,7 +813,8 @@ final class Bible {
      */
     static boolean verseMode(List<String> lines) {
         List<Integer> nums = new ArrayList<>();
-        int heading = 0, leading = 0;
+        int heading = 0, leading = 0, dotted = 0, longPlain = 0;
+        boolean afterAlone = false;
         for (String line : lines) {
             String t = normalize(line);
             if (CHAPTER_HEAD.matcher(t).matches() || REF.matcher(t).matches()) heading++;
@@ -819,19 +822,30 @@ final class Bible {
                 Matcher n = Pattern.compile("\\d+").matcher(t);
                 if (n.find()) nums.add(Integer.parseInt(n.group()));
                 leading++;
+                afterAlone = true;
                 continue;
             }
             // Numbers inside references ("; 2 Timoteo 3:15") are not verse numbers.
             String bare = REF.matcher(t).replaceAll(" \u00A4 ");
             Matcher m = LEAD.matcher(bare);
+            int had = nums.size();
             // (A chapter cited alone, "1 Chronicles 21" as a link of its own in a book, is not verse 1.)
             if (!NUM_BOOK.matcher(bare).find() && m.find()) {
                 nums.add(Integer.parseInt(m.group(1)));
                 leading++;
+                if (LIST_MARK.matcher(bare).find()) dotted++;
             }
             Matcher in = INLINE.matcher(bare);
             while (in.find()) nums.add(Integer.parseInt(in.group(1)));
+            // A long paragraph with no verse number in it (and not the words of a number on the line before it).
+            if (nums.size() == had && !afterAlone && t.length() >= 150) longPlain++;
+            afterAlone = false;
         }
+        // A lesson's numbered list ("1. Ang mga propeta ay tinawag…", "2. Nagsasalita ang Diyos…") among paragraphs of
+        // its own is not a Bible chapter: every number has a point after it, as a list's has, and there are long paragraphs
+        // with no number at all, which a chapter does not have. (The owner's log: a Sabbath School day, numbered points
+        // and all, was read wholly in the Bible voice.)
+        if (dotted >= 2 && dotted == leading && longPlain >= 2) return false;
         int run = 0;
         for (int i = 0; i + 1 < nums.size(); i++) if (nums.get(i + 1) == nums.get(i) + 1) run++;
         // A long page of prose with a number here and there (a footnote number or a page number alone on its line, a
