@@ -873,6 +873,13 @@ public class TextTests {
                     "4. Ipinapaalam ng propeta ang kanyang mensahe sa iba nang pasalita o pasulat.",
                     "5. Ang mensahe ng mga propeta ay naaayon sa mga naunang kapahayagan.",
                     "Si Satanas ay laging nagsisikap na gayahin ang makadiyos na kaloob ng propesiya, kaya dapat nating subukin ang bawat propeta ayon sa Kasulatan at huwag basta maniwala sa bawat espiritu na nagsasabing galing siya sa Diyos.");
+            String fb = Bible.fillBooks("Ano ang \u201Cpatotoo ni Jesus\u201D? (Tingnan ang Apocalipsis 19:10 at 22:8\u20139.)");
+            check("a second chapter of the same book gets the book's name", fb.contains("Apocalipsis 19:10 at Apocalipsis 22:8\u20139"), fb);
+            String fbs = Bible.sayRefs(fb, true);
+            check("and is said as a reference, not as numbers", fbs.contains("chapter twenty-two verses eight to nine") && !fbs.contains("22"), fbs);
+            check("a chain gets the book each time", Bible.fillBooks("Juan 3:16; 4:1, 5:2").equals("Juan 3:16; Juan 4:1, Juan 5:2"), Bible.fillBooks("Juan 3:16; 4:1, 5:2"));
+            check("more verses of the same chapter stay as they are", Bible.fillBooks("Juan 3:16, 18").equals("Juan 3:16, 18"), "");
+            check("a time after a reference is no verse", Bible.fillBooks("Read Acts 2:1 at 10:30 am").equals("Read Acts 2:1 at 10:30 am"), Bible.fillBooks("Read Acts 2:1 at 10:30 am"));
             check("a lesson's numbered points are not Bible verses", !Bible.verseMode(sstue), "verse mode");
             check("a Bible chapter numbered 1. 2. 3. is still a Bible page", Bible.verseMode(java.util.Arrays.asList("Genesis 1", "1. In the beginning God created the heaven and the earth.",
                     "2. And the earth was without form, and void.", "3. And God said, Let there be light: and there was light.")), "");

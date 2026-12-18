@@ -1732,7 +1732,7 @@ final class TextPrep {
             // A reference link alone on its line after a quote ("Verse 35.", "Apology, paragraph 50." split over two lines in the
             // EGW app): it points to the source, it is not part of the reading.
             if (refLink(lines, li)) continue;
-            String cleaned = applyUserLists(dropCodes(clean(dropCodes(lines.get(li)))));
+            String cleaned = Bible.fillBooks(applyUserLists(dropCodes(clean(dropCodes(lines.get(li))))));
             // A link inside a sentence ("In this volume, on | page 13 | , Mrs. White states…") is part of it.
             boolean inSentence = inSentence(lines, li);
             if (cleaned.isEmpty() && inSentence && PAGE_ONLY.matcher(lines.get(li)).matches()) cleaned = applyUserLists(clean(lines.get(li)));

@@ -794,6 +794,29 @@ final class Bible {
         return Math.min(d[a.length()][b.length()], max + 1);
     }
 
+    /** After a reference, one more chapter and verse of the same book with no book named: "at 22:8–9", "; 4:1". */
+    private static final Pattern SAME_BOOK_MORE = Pattern.compile("^(\\s?(?:,|;|\\bat\\b|\\band\\b|&)\\s?)(\\d{1,3}\\s?:\\s?\\d{1,3})(?![\\d])(?!\\s?(?:[AaPp]\\.?\\s?[Mm]\\b|ng (?:umaga|hapon|gabi|tanghali)))");
+
+    /**
+     * "Apocalipsis 19:10 at 22:8–9" names the book once for both: the second gets it too ("Apocalipsis 19:10 at
+     * Apocalipsis 22:8–9"), so its verses are read and it is said as a reference, not "twenty-two, eight minus nine".
+     */
+    static String fillBooks(String text) {
+        if (text.indexOf(':') < 0) return text;
+        StringBuilder out = new StringBuilder(text);
+        int from = 0;
+        for (int guard = 0; guard < 40; guard++) {
+            Matcher m = REF.matcher(out);
+            if (!m.find(from)) break;
+            from = m.end();
+            Matcher more = SAME_BOOK_MORE.matcher(out.subSequence(m.end(), out.length()));
+            if (!more.find()) continue;
+            String book = (m.group("n") != null ? m.group("n") + " " : "") + m.group("b") + " ";
+            out.insert(m.end() + more.start(2), book);
+        }
+        return out.toString();
+    }
+
     /** How many references are in the text, and how many letters are outside them. */
     static int[] refShare(String text) {
         Matcher m = REF.matcher(text);
