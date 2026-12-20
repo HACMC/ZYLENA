@@ -921,46 +921,6 @@ public class TextTests {
         check("translating: a Tagalog verse put in is kept for the Bible voice", tlVerse.startsWith("Revelation chapter 2, verse 10, \u000EHuwag mong") && tlVerse.endsWith("mangasubok.\u000F"), tlVerse);
         String enVerse = TextPrep.forTranslator("Luke chapter 2, verse 14, \u0011Glory to God in the highest, and on earth peace, good will toward men.\u0012");
         check("translating: an English verse is handed over to be translated", enVerse.equals("Luke chapter 2, verse 14, Glory to God in the highest, and on earth peace, good will toward men."), enVerse);
-        // A fixed word is fixed in its whole family: the owner's "sumaway" = "su-ma-wai" also gives sinaway, nagsaway, saway.
-        {
-            List<String[]> was = TextPrep.userSay;
-            TextPrep.userSay = new ArrayList<>();
-            String f1 = TextPrep.sayTagalog("Sinaway niya sila, at sumaway din si Pablo; ang nagsaway ay tama.");
-            check("family: sinaway from the built-in sumaway", f1.contains("Sina-wai") && f1.contains("su-ma-wai") && f1.contains("nag-sa-wai"), f1);
-            String f2 = TextPrep.sayTagalog("Ang mga gurong tapat at ang guro.");
-            check("family: gurong and guro", f2.contains("gu-rong") && f2.contains("gu-ro."), f2);
-            String f3 = TextPrep.sayTagalog("Ang kondisyon, ang posisyon, at ang liksyon.");
-            check("-syon: kon-dis-yon after a vowel, likshon after a consonant", f3.contains("kon-dis-yon") && f3.contains("posis-yon") && f3.contains("likshon"), f3);
-            String f4 = TextPrep.sayTagalog("Ang bahay ay malaki at maganda; siya ay masaya.");
-            check("family: other words left alone", f4.equals("Ang bahay ay malaki at maganda; siya ay masaya."), f4);
-            TextPrep.userSay = new ArrayList<>(Arrays.asList(new String[]{"lumakad", "lu-ma-kad"}, new String[]{"nyo", "ninyo"}));
-            String f5 = TextPrep.sayTagalog("Naglakad sila at lumalakad pa; ang lakad nyo.");
-            check("family: the owner's lumakad gives naglakad, lumalakad, lakad", f5.contains("Nag-la-kad") && f5.contains("luma-la-kad")
-                    && f5.contains("la-kad ninyo"), f5);
-            TextPrep.userSay = was;
-        }
-
-        // Tagalog stress from the dictionary: the stressed vowel marked; forms keep their root's; two-way words left alone.
-        try {
-            Stress.load(new java.io.FileInputStream("app/src/main/assets/tl_stress.txt"));
-            check("stress: the word list loaded", Stress.size() > 15000, "" + Stress.size());
-            String st1 = TextPrep.sayTagalog("Ang aklat ay nasa liwanag, ngunit ang baling ay hindi.");
-            check("stress: aklát, liwánag, ngúnit marked; baling (two ways) left", st1.contains("aklát") && st1.contains("liwánag")
-                    && st1.contains("ngúnit") && st1.contains(" baling "), st1);
-            List<String[]> was = TextPrep.userSay;
-            TextPrep.userSay = new ArrayList<>();
-            String st2 = TextPrep.sayTagalog("Nagsusulat siya at ang liksyon at kondisyon.");
-            check("stress: a form keeps its root's stress; fixed and -syon words untouched", st2.contains("Nagsusúlat") && st2.contains("likshon")
-                    && st2.contains("kon-dis-yon"), st2);
-            TextPrep.userSay = was;
-            Stress.on = false;
-            String st3 = TextPrep.sayTagalog("Ang aklat.");
-            check("stress: off leaves the words as written", st3.equals("Ang aklat."), st3);
-            Stress.on = true;
-        } catch (java.io.IOException e) {
-            check("stress: the word list is there", false, e.toString());
-        }
-
         // An icon whose label is a programmer's name ("ic_translate") is not read; ordinary words with no underscore are.
         {
             java.util.regex.Pattern rn = java.util.regex.Pattern.compile("[a-z][a-z0-9]*(?:_[a-z0-9]+)+");

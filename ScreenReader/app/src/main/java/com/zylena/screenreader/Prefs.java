@@ -460,8 +460,6 @@ final class Prefs {
         TextPrep.moodMode = sp(c).getString("mood", "auto");
         TextPrep.respellNames = flag(c, "respell_names", true);
         TextPrep.respellSyon = flag(c, "respell_syon", true);
-        Stress.on = flag(c, "tl_stress", true);
-        Stress.ensure(c);
         TextPrep.learnFixes = flag(c, "learn_fixes", true);
         java.util.Set<String> gone = new java.util.HashSet<>();
         for (String k : sp(c).getString("voices_removed", "").split(",")) if (!k.trim().isEmpty()) gone.add(k.trim());

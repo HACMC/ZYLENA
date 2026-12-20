@@ -692,12 +692,8 @@ public class MainActivity extends Activity {
                 "respell_names", true));
         Ui.add(how, flagRow(R.drawable.ic_translate, "Old Tagalog said the modern way", "\"Siya'y\", \"sapagka't\" and \"Dios\" are said \"siya ay\", \"sapagkat\" and \"Diyos\": the apostrophes make the voice stop and sound halting. Off: as printed.",
                 "modern_spelling", true));
-        Ui.add(how, flagRow(R.drawable.ic_translate, "Say -syon as -shon", "The Tagalog voice says \"leksyon\" as \"lek-shon\", and \"kondisyon\" as \"kon-dis-yon\". Off: as the voice reads it, \"lek-si-yon\".",
+        Ui.add(how, flagRow(R.drawable.ic_translate, "Say -syon as -shon", "The Tagalog voice says \"leksyon\" as \"lek-shon\". Off: as the voice reads it, \"lek-si-yon\".",
                 "respell_syon", true));
-        Ui.add(how, flagRow(R.drawable.ic_translate, "Tagalog stress from the dictionary", "About 20,000 Tagalog words are said with the stress where the "
-                        + "dictionary puts it (sawáy, liwánag, aklát), and so are their forms (sumaway, nagsasaway): the voice no longer guesses. Words "
-                        + "with two meanings said differently (káti, katí) are left to the voice. Word list from Wiktionary (CC BY-SA). Off: the voice guesses.",
-                "tl_stress", true));
         Ui.add(how, flagRow(R.drawable.ic_tune, "Learn from my fixes", "What you fix teaches the reader: a word you split like \"bula-an\" has the same done to other uncommon words with a double a. Off: only the words you fixed.",
                 "learn_fixes", true));
         col.addView(how);
