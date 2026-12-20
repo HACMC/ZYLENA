@@ -19,6 +19,8 @@ final class ScreenText {
     static volatile List<String> lastSkipped = new ArrayList<>();
     private final List<Boolean> listLabel = new ArrayList<>(); // a tappable item's own text, not an icon or button
     private final List<Boolean> editable = new ArrayList<>(); // a box being typed in
+    private final List<Boolean> web = new ArrayList<>(); // inside a web page, where a paragraph can come in pieces
+    private int webDepth;
     private int visited;
     private boolean wholePage;
     private int screenLeft, screenRight;
@@ -111,12 +113,40 @@ final class ScreenText {
         st.screenLeft = r.left;
         st.screenRight = r.right;
         st.walk(root, 0, "", false, 0);
+        boolean lastWeb = false;
         for (int i = 0; i < st.lines.size(); i++) {
             if (st.buttons.get(i) || st.editable.get(i) || st.rects.get(i).isEmpty()) continue;
-            keep.add(st.lines.get(i));
-            where.add(st.rects.get(i));
+            String t = st.lines.get(i);
+            Rect at = st.rects.get(i);
+            boolean w = st.web.get(i);
+            int last = keep.size() - 1;
+            // A web page's paragraph with a word in italics comes as pieces ("... as has", "Steps to Christ", ". In countless
+            // ..."), each with a box over the whole lines it touches: one block, so it is translated and covered as one.
+            if (w && lastWeb && last >= 0 && samePara(keep.get(last), where.get(last), t, at)) {
+                keep.set(last, join(keep.get(last), t));
+                where.get(last).union(at);
+                continue;
+            }
+            keep.add(t);
+            where.add(new Rect(at));
+            lastWeb = w;
         }
         return keep;
+    }
+
+    /** The next piece starts on the line the last one ends on (their boxes share most of a line). */
+    static boolean samePara(String a, Rect ra, String b, Rect rb) {
+        if (a.contains(b) || b.contains(a)) return false; // a block and its own piece, not two pieces
+        int shared = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top);
+        boolean sideBySide = Math.min(ra.right, rb.right) > Math.max(ra.left, rb.left) || Math.abs(rb.left - ra.right) < ra.height();
+        // (About half a line: two paragraphs one under the other share a pixel or two at most.)
+        return sideBySide && shared > Math.min(0.4f * Math.min(ra.height(), rb.height()), 16);
+    }
+
+    static String join(String a, String b) {
+        if (b.isEmpty()) return a;
+        char c = b.charAt(0);
+        return ".,;:!?)\u201D\u2019".indexOf(c) >= 0 || a.endsWith("(") || a.endsWith("\u201C") ? a + b : a + " " + b;
     }
 
     static boolean buttonClass(AccessibilityNodeInfo n) {
@@ -189,6 +219,7 @@ final class ScreenText {
                 buttons.add(shortText && (iconLabel || shortTap || buttonClass(node)));
                 listLabel.add(!iconLabel && !buttonClass(node) && inList(node));
                 editable.add(node.isEditable());
+                web.add(webDepth > 0);
                 if (shortText && (iconLabel || shortTap || buttonClass(node)) && skippedExamples.size() < 6) {
                     skippedExamples.add(own + " (" + node.getClassName() + ")");
                 }
@@ -196,12 +227,16 @@ final class ScreenText {
         }
 
         String passDown = own.isEmpty() ? parentText : own;
+        CharSequence cls = node.getClassName();
+        boolean isWeb = cls != null && cls.toString().endsWith("WebView");
+        if (isWeb) webDepth++;
         for (int i = 0; i < node.getChildCount(); i++) {
             AccessibilityNodeInfo child = node.getChild(i);
             if (child == null) continue;
             walk(child, depth + 1, passDown, inScroll, Math.max(0, tapDepth - 1));
             child.recycle();
         }
+        if (isWeb) webDepth--;
     }
 
     /** The nodes on screen showing these texts (not recycled: the caller keeps and refreshes them). */
@@ -236,8 +271,13 @@ final class ScreenText {
         if ((t == null || t.length() == 0) && n.isEditable()) t = n.getHintText();
         if (t == null) return "";
         if (n.isPassword()) return "";
-        return t.toString().trim();
+        String s = t.toString().trim();
+        // A programmer's name for an icon left as its label ("ic_translate", "btn_back_arrow"): not something to read.
+        if (RESOURCE_NAME.matcher(s).matches()) return "";
+        return s;
     }
+
+    private static final java.util.regex.Pattern RESOURCE_NAME = java.util.regex.Pattern.compile("[a-z][a-z0-9]*(?:_[a-z0-9]+)+");
 
     private boolean isOffScreen(AccessibilityNodeInfo n) {
         n.getBoundsInScreen(bounds);

@@ -77,6 +77,10 @@ public class TextTests {
         BibleCast.mainOnly = false; // (the checks of who speaks give everybody a voice; the setting's own check is at the end)
         String[] talk = {"\"Good morning,\" Anna said.", "\"Morning,\" Ben answered.", "\"Coffee?\" Anna asked.", "\"Yes please,\" Ben replied."};
 
+        // A web paragraph that comes in pieces (a title in italics) is put back together for Show translation.
+        String jp = ScreenText.join(ScreenText.join("Few books exert so great an influence as has", "Steps to Christ"), ". In countless editions.");
+        check("web pieces joined", jp.equals("Few books exert so great an influence as has Steps to Christ. In countless editions."), jp);
+
         // Who says it, from verbs the list does not know ("she rambled.").
         List<String> l1 = new ArrayList<>(Arrays.asList(talk));
         l1.add("\"Lilliana, ano na? What's happening?\" she rambled. \"Oh my God, this is a disaster!\"");

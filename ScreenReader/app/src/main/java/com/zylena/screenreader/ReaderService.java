@@ -4513,6 +4513,8 @@ public class ReaderService extends AccessibilityService {
             button.getLocationOnScreen(b);
             int cx = b[0] + button.getWidth() / 2 - o[0], cy = b[1] + button.getHeight() / 2 - o[1];
             boolean right = cx > f.getWidth() / 2;
+            // The rows line up on the button's side, so short ones sit next to it rather than out in the middle.
+            col.setGravity(right ? Gravity.END : Gravity.START);
             int gap = Theme.dp(this, 8), w = col.getWidth(), h = col.getHeight();
             int x = right ? cx - button.getWidth() / 2 - gap - w : cx + button.getWidth() / 2 + gap;
             int y = cy - h / 2;
