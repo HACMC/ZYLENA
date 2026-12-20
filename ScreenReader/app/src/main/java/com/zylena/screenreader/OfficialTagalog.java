@@ -46,12 +46,40 @@ final class OfficialTagalog {
      */
     boolean start(Runnable then) {
         if (!Prefs.translateTo(svc).equals("fil")) return false;
+        target = null;
         int r = look(then);
         if (r != WAIT) return r == STARTED;
         // EGW Writings shares a page's text only a moment after a reader first asks: looked at again shortly.
         final int g = ++gen;
-        main.postDelayed(() -> again(g, then, 1), 500);
+        final Rect at = near;
+        main.postDelayed(() -> {
+            near = at;
+            try {
+                again(g, then, 1);
+            } finally {
+                near = null;
+            }
+        }, 500);
         return true;
+    }
+
+    /** The paragraph Read from here starts at (on the English page), or null for the whole page. */
+    private Rect near;
+    /** The Tagalog paragraph's code picked in the list ("BB 11.1"), once the Tagalog book is open. */
+    private String target;
+
+    String target() {
+        return target;
+    }
+
+    /** As start, for Read from here: the touched paragraph's own icon is used, so the Tagalog book opens at it. */
+    boolean startAt(Rect paragraph, Runnable then) {
+        near = new Rect(paragraph);
+        try {
+            return start(then);
+        } finally {
+            near = null;
+        }
     }
 
     private void again(int g, Runnable then, int n) {
@@ -94,7 +122,8 @@ final class OfficialTagalog {
                 if (t.length() >= 40) all.append(t).append(' ');
             }
             // The paragraph's code after it ("DA 22.3", "1SP 105.2"): a link, so not among the texts above.
-            AccessibilityNodeInfo code = first(root, n -> REF.matcher(label(n)).matches() && n.isVisibleToUser() && onScreen(n));
+            AccessibilityNodeInfo code = near == null ? first(root, n -> REF.matcher(label(n)).matches() && n.isVisibleToUser() && onScreen(n))
+                    : closest(root, n -> REF.matcher(label(n)).matches() && n.isVisibleToUser() && onScreen(n), near.right, near.bottom, near.top);
             if (code != null) book = label(code).replaceAll(" .*", "");
             if (all.length() < 80) { // (no page of a book here)
                 Logs.d(svc, "official Tagalog: no paragraphs on the screen yet (" + texts.size() + " lines)");
@@ -109,8 +138,15 @@ final class OfficialTagalog {
                 return NONE;
             }
             // (A web page's picture names itself in its text or its description, whichever the app fills in.)
-            AccessibilityNodeInfo icon = first(root, n -> (ICON.equals(str(n.getContentDescription()).trim()) || ICON.equals(str(n.getText()).trim()))
-                    && n.isVisibleToUser() && onScreen(n));
+            Predicate<AccessibilityNodeInfo> isIcon = n -> (ICON.equals(str(n.getContentDescription()).trim()) || ICON.equals(str(n.getText()).trim()))
+                    && n.isVisibleToUser() && onScreen(n);
+            AccessibilityNodeInfo icon;
+            if (near == null) icon = first(root, isIcon);
+            else { // the icon on the line of the paragraph's code (else at the paragraph's end)
+                Rect c = new Rect(near.right, near.bottom, near.right, near.bottom);
+                if (code != null) code.getBoundsInScreen(c);
+                icon = closest(root, isIcon, c.left, c.centerY(), near.top);
+            }
             if (icon == null && code == null) {
                 Logs.d(svc, "official Tagalog: no languages icon on the screen, translating instead");
                 return NONE;
@@ -142,6 +178,7 @@ final class OfficialTagalog {
         AccessibilityNodeInfo tl = findAny(n -> str(n.getText()).trim().endsWith("(Tagalog)") && n.isVisibleToUser());
         if (tl != null) {
             Logs.d(svc, "official Tagalog: found " + str(tl.getText()).trim());
+            target = str(tl.getText()).trim().replaceAll("\\s*\\(Tagalog\\)$", "");
             press(tl);
             tl.recycle();
             main.postDelayed(() -> openBook(g, 0, then), 700);
@@ -280,6 +317,36 @@ final class OfficialTagalog {
         AccessibilityNodeInfo got = first(r, want);
         r.recycle();
         return got;
+    }
+
+    /** The wanted node nearest x, y (not above the line top): the caller recycles it. */
+    private static AccessibilityNodeInfo closest(AccessibilityNodeInfo root, Predicate<AccessibilityNodeInfo> want, int x, int y, int top) {
+        final AccessibilityNodeInfo[] best = new AccessibilityNodeInfo[1];
+        final long[] score = {Long.MAX_VALUE};
+        Rect r = new Rect();
+        first(root, n -> {
+            if (!want.test(n)) return false;
+            n.getBoundsInScreen(r);
+            if (r.bottom < top) return false;
+            long dx = r.centerX() - x, dy = r.centerY() - y, d = dx * dx + 4 * dy * dy; // (a line away counts more than across)
+            if (d < score[0]) {
+                score[0] = d;
+                if (best[0] != null) best[0].recycle();
+                best[0] = AccessibilityNodeInfo.obtain(n);
+            }
+            return false; // (looks at them all)
+        });
+        return best[0];
+    }
+
+    /** Where a paragraph's code ("BB 11.1") is on the screen now, or null. */
+    Rect locate(String code) {
+        AccessibilityNodeInfo n = findAny(x -> code.equals(label(x)) && x.isVisibleToUser() && onScreen(x));
+        if (n == null) return null;
+        Rect r = new Rect();
+        n.getBoundsInScreen(r);
+        n.recycle();
+        return r;
     }
 
     /** The first node (in reading order) that is wanted; the caller recycles it. */

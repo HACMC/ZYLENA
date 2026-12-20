@@ -45,6 +45,7 @@ public class ReaderService extends AccessibilityService {
     private WindowManager.LayoutParams buttonLp;
     private OfficialTagalog official;
     private boolean opening; // the Tagalog book is being opened before reading
+    private boolean fromOfficial; // (startAtTouch on the Tagalog page just opened: not opened again)
     private final Runnable autoRead = this::readScreen;
     private long lastAutoRead;
 
@@ -4407,6 +4408,31 @@ public class ReaderService extends AccessibilityService {
             Rect r = sn.rects.get(hit);
             Logs.d(this, "read from here: touched " + x + "," + y + ", paragraph at " + r.toShortString() + ": " + Logs.snip(sn.lines.get(hit)));
             flashOutline(r);
+            // EGW Writings with Translate on Tagalog: this paragraph's own Tagalog (the book's Tagalog edition) is opened,
+            // and reading starts at the same paragraph there.
+            final String touched = sn.lines.get(hit);
+            boolean opened = fromOfficial;
+            fromOfficial = false;
+            if (!opened && official != null && official.startAt(r, () -> {
+                if (!opening) return;
+                opening = false;
+                hideBanner();
+                String code = official.target();
+                Rect at = code == null ? null : official.locate(code);
+                fromOfficial = true;
+                if (at != null) startAtTouch(at.left - Theme.dp(this, 12), at.centerY());
+                else if (code != null) startAtTouch(usableScreen().centerX(), usableScreen().top + Theme.dp(this, 120)); // (its end is further down)
+                else { // no Tagalog edition: read from the touched paragraph, translated
+                    fromOfficial = false;
+                    startText = touched;
+                    startTextAt = android.os.SystemClock.uptimeMillis();
+                    readScreen(0);
+                }
+            })) {
+                opening = true;
+                showBanner("Opening the Tagalog book\u2026");
+                return;
+            }
             startText = sn.lines.get(hit);
             startTextAt = android.os.SystemClock.uptimeMillis();
             main.postDelayed(() -> readScreen(0), 450);
