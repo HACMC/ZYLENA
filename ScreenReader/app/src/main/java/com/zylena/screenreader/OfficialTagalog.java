@@ -46,6 +46,25 @@ final class OfficialTagalog {
      */
     boolean start(Runnable then) {
         if (!Prefs.translateTo(svc).equals("fil")) return false;
+        int r = look(then);
+        if (r != WAIT) return r == STARTED;
+        // EGW Writings shares a page's text only a moment after a reader first asks: looked at again shortly.
+        final int g = ++gen;
+        main.postDelayed(() -> again(g, then, 1), 500);
+        return true;
+    }
+
+    private void again(int g, Runnable then, int n) {
+        if (g != gen) return;
+        int r = look(then);
+        if (r == STARTED) return;
+        if (r == WAIT && n < 6) main.postDelayed(() -> again(g, then, n + 1), 500);
+        else then.run();
+    }
+
+    private static final int NONE = 0, STARTED = 1, WAIT = 2;
+
+    private int look(Runnable then) {
         AccessibilityNodeInfo root = svc.getRootInActiveWindow();
         if (root == null || root.getPackageName() == null || !EGW.equals(root.getPackageName().toString())) {
             // (The window in front may be a moment behind, just after a menu closed: EGW Writings' own window, if it is up.)
@@ -60,12 +79,12 @@ final class OfficialTagalog {
                 if (r != null) r.recycle();
             }
         }
-        if (root == null) return false;
+        if (root == null) return NONE;
         try {
             CharSequence p = root.getPackageName();
             if (p == null || !EGW.equals(p.toString())) {
                 if (p != null && p.toString().equals(svc.getPackageName())) Logs.d(svc, "official Tagalog: ZYLENA's own window is in front");
-                return false;
+                return NONE;
             }
             List<Rect> where = new ArrayList<>();
             List<String> texts = ScreenText.visible(root, where);
@@ -79,22 +98,22 @@ final class OfficialTagalog {
             if (code != null) book = label(code).replaceAll(" .*", "");
             if (all.length() < 80) { // (no page of a book here)
                 Logs.d(svc, "official Tagalog: no paragraphs on the screen yet (" + texts.size() + " lines)");
-                return false;
+                return texts.isEmpty() ? WAIT : NONE; // (nothing shared yet, or a list and not a book)
             }
             if (TextPrep.detect(all.toString()).equals(TextPrep.FIL)) { // the Tagalog book already
                 Logs.d(svc, "official Tagalog: the page is Tagalog already");
-                return false;
+                return NONE;
             }
             if (book != null && none.contains(book)) {
                 Logs.d(svc, "official Tagalog: " + book + " has none (seen before), translating");
-                return false;
+                return NONE;
             }
             // (A web page's picture names itself in its text or its description, whichever the app fills in.)
             AccessibilityNodeInfo icon = first(root, n -> (ICON.equals(str(n.getContentDescription()).trim()) || ICON.equals(str(n.getText()).trim()))
                     && n.isVisibleToUser() && onScreen(n));
             if (icon == null && code == null) {
                 Logs.d(svc, "official Tagalog: no languages icon on the screen, translating instead");
-                return false;
+                return NONE;
             }
             Logs.d(svc, "official Tagalog: looking for the Tagalog book" + (book == null ? "" : " of " + book));
             final int g = ++gen;
@@ -111,7 +130,7 @@ final class OfficialTagalog {
             }
             if (code != null) code.recycle();
             main.postDelayed(() -> findTagalog(g, bk, 0, then), 700);
-            return true;
+            return STARTED;
         } finally {
             root.recycle();
         }
