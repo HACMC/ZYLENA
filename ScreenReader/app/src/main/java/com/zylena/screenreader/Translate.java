@@ -27,6 +27,34 @@ final class Translate {
     private static Translator toFil, toEn;
     private static boolean told;
 
+    static final String NO_NET = "Please connect to the internet to translate";
+    static final String SLOW = "Internet is slow: not translating for now";
+    /** Told when translating stops for want of internet (a message), or works again (null): the button shows it. */
+    static volatile java.util.function.Consumer<String> watcher;
+    private static volatile String trouble;
+
+    private static void trouble(Context c, String why) {
+        boolean changed = !java.util.Objects.equals(why, trouble);
+        trouble = why;
+        if (!changed && why == null) return;
+        if (changed) Logs.d(c, why != null ? "translate: stopped, " + why : "translate: working again");
+        java.util.function.Consumer<String> w = watcher;
+        if (w != null) new Handler(Looper.getMainLooper()).post(() -> w.accept(why));
+    }
+
+    /**
+     * The online translators can't be had. With internet allowed, nothing is translated (the phone's own small translator
+     * gets too much wrong) and the button says why; with internet turned off in Controls, the phone's translator is used.
+     */
+    private static void noOnline(Context c, String text, String fromLang, Done out) {
+        if (!Prefs.useInternet(c)) {
+            offline(c, text, fromLang, out);
+            return;
+        }
+        trouble(c, Net.online(c) ? SLOW : NO_NET);
+        out.done(null);
+    }
+
     private Translate() {
     }
 
@@ -169,8 +197,10 @@ final class Translate {
             }
             final String g = got;
             main.post(() -> {
-                if (g != null && !g.isEmpty()) out.done(g);
-                else classic(c, text, fromLang, out);
+                if (g != null && !g.isEmpty()) {
+                    trouble(c, null);
+                    out.done(g);
+                } else classic(c, text, fromLang, out);
             });
         });
     }
@@ -795,7 +825,7 @@ final class Translate {
 
     private static void translate(Context c, String text, String fromLang, Done out) {
         if (!Net.online(c)) {
-            offline(c, text, fromLang, out);
+            noOnline(c, text, fromLang, out);
             return;
         }
         Handler main = new Handler(Looper.getMainLooper());
@@ -860,8 +890,10 @@ final class Translate {
                     onlineFails = 0;
                     Logs.d(c, "translate: Google not answering, leaving it for 10 minutes");
                 }
-                if (got != null && !got.isEmpty()) out.done(got);
-                else offline(c, text, fromLang, out);
+                if (got != null && !got.isEmpty()) {
+                    trouble(c, null);
+                    out.done(got);
+                } else noOnline(c, text, fromLang, out);
             });
         });
     }

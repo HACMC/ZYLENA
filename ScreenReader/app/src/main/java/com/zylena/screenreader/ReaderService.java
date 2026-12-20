@@ -73,6 +73,7 @@ public class ReaderService extends AccessibilityService {
         Logs.catchCrashes(this);
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
         overlay = new TranslateOverlay(this, wm);
+        Translate.watcher = this::showNetNote;
         Speaker.get(this).whoChanged = this::showWho; // "Show who is speaking"
         if (look == null) {
             android.os.HandlerThread t = new android.os.HandlerThread("zylena-look");
@@ -290,6 +291,8 @@ public class ReaderService extends AccessibilityService {
         hideFan();
         hidePanel();
         if (overlay != null) overlay.hide();
+        Translate.watcher = null;
+        hideNetNote();
         removeButton();
         unmarkOnScreen();
         Speaker.get(this).stop();
@@ -3667,6 +3670,67 @@ public class ReaderService extends AccessibilityService {
         } catch (Exception e) {
             button = null;
         }
+    }
+
+    private TextView netNote;
+
+    /**
+     * Under the button, while translating has stopped for want of internet: "Please connect to the internet to
+     * translate". It goes when a translation works again, or after a while.
+     */
+    private void showNetNote(String why) {
+        if (why == null) {
+            hideNetNote();
+            return;
+        }
+        main.removeCallbacks(netNoteGone);
+        main.postDelayed(netNoteGone, 20_000);
+        if (button == null || buttonLp == null) return;
+        if (netNote == null) {
+            TextView t = new TextView(this);
+            t.setTextSize(14);
+            t.setTextColor(0xFFFFFFFF);
+            t.setTypeface(Theme.sansBold(this));
+            int ph = Theme.dp(this, 10), pv = Theme.dp(this, 6);
+            t.setPadding(ph, pv, ph, pv);
+            t.setMaxWidth(Theme.dp(this, 230));
+            GradientDrawable bg = new GradientDrawable();
+            bg.setCornerRadius(Theme.dp(this, 12));
+            bg.setColor(0xE6161113);
+            bg.setStroke(Theme.dp(this, 1), 0xFFF0D690);
+            t.setBackground(bg);
+            netNote = t;
+        }
+        netNote.setText("\uD83D\uDCF6 " + why);
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        int size = buttonLp.width;
+        boolean right = buttonLp.x + size / 2 > dm.widthPixels / 2;
+        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT);
+        lp.gravity = Gravity.TOP | (right ? Gravity.END : Gravity.START);
+        lp.x = right ? Math.max(0, dm.widthPixels - buttonLp.x - size) : Math.max(0, buttonLp.x);
+        lp.y = buttonLp.y + size + Theme.dp(this, 6);
+        try {
+            if (netNote.getParent() == null) wm.addView(netNote, lp);
+            else wm.updateViewLayout(netNote, lp);
+        } catch (Exception e) {
+            netNote = null;
+        }
+    }
+
+    private final Runnable netNoteGone = this::hideNetNote;
+
+    private void hideNetNote() {
+        main.removeCallbacks(netNoteGone);
+        if (netNote != null && netNote.getParent() != null) {
+            try {
+                wm.removeView(netNote);
+            } catch (Exception ignored) {
+            }
+        }
+        netNote = null;
     }
 
     // The button fades while idle so it doesn't get in the way, and lights up while reading or touched.

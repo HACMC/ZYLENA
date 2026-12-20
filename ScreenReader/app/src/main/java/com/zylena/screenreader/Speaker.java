@@ -1172,7 +1172,7 @@ final class Speaker {
                     }
                     runs.set(k, tr);
                 }
-            } else if (i == 0) {
+            } else if (i == 0 && !Prefs.useInternet(ctx)) { // (with internet on, the note under the button says why)
                 toast("Couldn't translate. Reading as it is. The translation pack needs internet the first time.");
             }
             for (int k = i; k <= last; k++) queueInTurn(runs, gen, k);
