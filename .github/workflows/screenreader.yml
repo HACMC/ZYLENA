@@ -32,8 +32,9 @@ jobs:
       - name: Version number
         run: |
           echo "ZYLENA_VERSION=$((GITHUB_RUN_NUMBER + 100))" >> "$GITHUB_ENV"
-          # From version 2 on, the name is 2.<n> (the first build of version 2 is 2.0); the number above stays as Android's version code.
-          echo "ZYLENA_NAME=2.$((GITHUB_RUN_NUMBER - 104))" >> "$GITHUB_ENV"
+          # Version 3 (the 2.75 app, released to everyone) starts at run 184 as 3.0; before it, 2.<n> from run 104. The number
+          # above stays as Android's version code, so a 3.x installs over any 2.x.
+          echo "ZYLENA_NAME=3.$((GITHUB_RUN_NUMBER - 184))" >> "$GITHUB_ENV"
       # The signing key lives in a secret, never in this public repository.
       - name: Signing key
         env:
@@ -204,5 +205,5 @@ jobs:
           prerelease: ${{ env.PRE }}
           body: "Version ${{ needs.build.outputs.name }}. Download the APK below and install it (both files are the same app; the one without a version number always has the newest, so its link can be shared). In ZYLENA, Controls > App shows the installed version."
           files: |
-            apk/ZYLENA-Screen-Reader-2.*.apk
+            apk/ZYLENA-Screen-Reader-[0-9]*.apk
             apk/${{ env.FIXED }}

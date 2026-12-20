@@ -15,8 +15,8 @@ jobs:
           R: ${{ github.repository }}
         run: |
           mkdir apk && cd apk
-          gh release download screen-reader-test --repo "$R" --pattern 'ZYLENA-Screen-Reader-2.*.apk'
-          f=$(ls ZYLENA-Screen-Reader-2.*.apk | head -1)
+          gh release download screen-reader-test --repo "$R" --pattern 'ZYLENA-Screen-Reader-[0-9]*.apk'
+          f=$(ls ZYLENA-Screen-Reader-[0-9]*.apk | head -1)
           [ -n "$f" ] || { echo "no APK on the test release"; exit 1; }
           v=${f#ZYLENA-Screen-Reader-}; v=${v%.apk}
           cp "$f" ZYLENA-Screen-Reader.apk
