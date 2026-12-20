@@ -14,6 +14,7 @@ final class Shortcuts {
     static final String[][] ALL = {
             {"scan", "↻", "Scan again"},
             {"translate", "🌐", "Translate"},
+            {"showtr", "Aa", "Show translation"},
             {"locate", "◎", "Locate"},
             {"settings", "⚙", "Settings"},
             {"back", "⏮", "Back"},

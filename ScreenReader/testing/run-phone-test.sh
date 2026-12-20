@@ -275,6 +275,73 @@ press stop
 kill $ENDL
 sleep 2
 
+# "Show translation": the lesson's paragraphs are covered by their Tagalog, the boxes move with the page when it scrolls,
+# and "Hide translation" takes them away. With no translator answering (the virtual phone offline), only on and off count.
+show_translation() {
+  local TL at n w size W H before after_y
+  adb logcat -c
+  adb logcat -v epoch ZYLENA:I '*:S' > "$OUT/showtr.txt" &
+  TL=$!
+  open_showtr() {
+    for n in 0 1 2; do
+      local from
+      from=$(grep -c "" "$OUT/showtr.txt")
+      adb shell input tap "$BX" "$BY"
+      for ((w = 0; w < 8; w++)); do
+        sleep 1
+        at=$(tail -n +"$((from + 1))" "$OUT/showtr.txt" | grep -o "TEST fan showtr at [0-9]*,[0-9]*" | tail -1 | awk '{print $5}')
+        [ -n "$at" ] && { adb shell input tap "${at%,*}" "${at#*,}"; return 0; }
+      done
+    done
+    return 1
+  }
+  if ! open_showtr; then
+    kill $TL
+    echo "show translation: FAIL (no Show translation in the menu)"
+    return 1
+  fi
+  for ((w = 0; w < 45; w++)); do
+    grep -q "TEST translation boxes [1-9]" "$OUT/showtr.txt" && break
+    grep -q "show translation: could not translate" "$OUT/showtr.txt" && (( w > 20 )) && break
+    sleep 1
+  done
+  sleep 2
+  shot showtr-on
+  local ok=1
+  if ! grep -q "show translation: on" "$OUT/showtr.txt"; then
+    echo "show translation: FAIL (it never came on)"
+    ok=0
+  elif grep -q "TEST translation boxes [1-9]" "$OUT/showtr.txt"; then
+    before=$(grep -o "TEST translation boxes [0-9]*, top one at y -*[0-9]*" "$OUT/showtr.txt" | tail -1)
+    size=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1)
+    W=${size%x*}; H=${size#*x}; W=${W:-1080}; H=${H:-2400}
+    adb shell input swipe $((W / 3)) $((H * 2 / 3)) $((W / 3)) $((H / 3)) 500
+    sleep 3
+    shot showtr-scrolled
+    after_y=$(grep -o "TEST translation boxes [0-9]*, top one at y -*[0-9]*" "$OUT/showtr.txt" | tail -1)
+    echo "  before scrolling: $before"
+    echo "  after scrolling:  $after_y"
+    if [ "$before" = "$after_y" ]; then echo "show translation: FAIL (the boxes did not move with the page)"; ok=0; fi
+  else
+    echo "  (no translator answered on the virtual phone: the boxes could not be checked)"
+  fi
+  if ! open_showtr; then
+    echo "show translation: FAIL (Hide translation never answered)"
+    ok=0
+  fi
+  sleep 2
+  shot showtr-off
+  kill $TL
+  grep "show translation\|translation boxes" "$OUT/showtr.txt" | sed 's/^/  /' | head -20
+  if ! grep -q "show translation: off" "$OUT/showtr.txt"; then
+    echo "show translation: FAIL (it never went off)"
+    ok=0
+  fi
+  [ $ok = 1 ] && echo "show translation: PASS"
+  [ $ok = 1 ]
+}
+if ! show_translation; then RESULT=1; fi
+
 # Save audio's .m4a: the phone's encoder must keep all of the sound (one phone's kept a quarter and the file came out chopped).
 aac_check() {
   local w

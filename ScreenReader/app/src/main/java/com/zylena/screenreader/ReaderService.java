@@ -39,6 +39,8 @@ public class ReaderService extends AccessibilityService {
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private WindowManager wm;
+    /** "Show translation": the page's text covered by its translation. */
+    private TranslateOverlay overlay;
     private ImageView button;
     private WindowManager.LayoutParams buttonLp;
     private final Runnable autoRead = this::readScreen;
@@ -70,6 +72,7 @@ public class ReaderService extends AccessibilityService {
         instance = this;
         Logs.catchCrashes(this);
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
+        overlay = new TranslateOverlay(this, wm);
         Speaker.get(this).whoChanged = this::showWho; // "Show who is speaking"
         if (look == null) {
             android.os.HandlerThread t = new android.os.HandlerThread("zylena-look");
@@ -193,6 +196,7 @@ public class ReaderService extends AccessibilityService {
     @Override
     public void onAccessibilityEvent(AccessibilityEvent e) {
         int type = e.getEventType();
+        if (overlay != null) overlay.onEvent(e);
         // The page moved or another app or tab came up: move the outline with the text, or hide it.
         if (onScreenMark != null || markFirst >= 0) {
             if (type == AccessibilityEvent.TYPE_VIEW_SCROLLED || type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
@@ -285,6 +289,7 @@ public class ReaderService extends AccessibilityService {
         hideBanner();
         hideFan();
         hidePanel();
+        if (overlay != null) overlay.hide();
         removeButton();
         unmarkOnScreen();
         Speaker.get(this).stop();
@@ -3539,6 +3544,30 @@ public class ReaderService extends AccessibilityService {
         if (cur != null && sv != null) sv.post(() -> sv.smoothScrollTo(0, Math.max(0, cur.getTop() - Theme.dp(this, 40))));
     }
 
+    /**
+     * Covers the page's text with its translation, or takes the translation away. Only what is shown changes: the spoken
+     * translation (Translate) stays as it was chosen.
+     */
+    private void toggleShownTranslation() {
+        if (overlay == null) return;
+        boolean was = overlay.isOn();
+        if (!overlay.toggle()) {
+            android.widget.Toast.makeText(this, was ? "Translation hidden" : "Can't read this screen. Try again in a moment.",
+                    android.widget.Toast.LENGTH_SHORT).show();
+            return;
+        }
+        android.widget.Toast.makeText(this, "Showing the translation. Tap \u201CHide translation\u201D to see the page again.",
+                android.widget.Toast.LENGTH_LONG).show();
+        // The button above the translation, so it can still be found and tapped.
+        if (button != null && buttonLp != null) {
+            try {
+                wm.removeView(button);
+                wm.addView(button, buttonLp);
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
     // ------------------------------------------------------ floating button
 
     @SuppressLint("ClickableViewAccessibility")
@@ -3863,6 +3892,9 @@ public class ReaderService extends AccessibilityService {
                 break;
             case "here":
                 pickStart();
+                break;
+            case "showtr":
+                toggleShownTranslation();
                 break;
             case "now":
                 toggleNowCard();
@@ -4395,6 +4427,9 @@ public class ReaderService extends AccessibilityService {
         boolean nowChosen = false;
         for (String[] it : items) nowChosen |= it[0].equals("now");
         if (!nowChosen) items.add(new String[]{"now", "\uD83D\uDCCA", nowCard != null ? "Hide what's playing" : "What's playing"});
+        boolean showChosen = false;
+        for (String[] it : items) showChosen |= it[0].equals("showtr");
+        if (!showChosen) items.add(Math.min(items.size(), 1), Shortcuts.find("showtr"));
         items.add(new String[]{"panel", "\u2630", "All controls"});
         items.add(new String[]{"search", "\uD83D\uDD0D", "Search settings"});
         items.add(new String[]{"off", "\u23FB", "Turn off ZYLENA (for GCash, banks)"});
@@ -4411,9 +4446,11 @@ public class ReaderService extends AccessibilityService {
         col.setOrientation(LinearLayout.VERTICAL);
         for (String[] it0 : items) {
             String[] it = it0;
-            boolean on = it0[0].equals("translate") && Prefs.translate(this);
+            boolean shownTr = it0[0].equals("showtr") && overlay != null && overlay.isOn();
+            boolean on = it0[0].equals("translate") && Prefs.translate(this) || shownTr;
             boolean isTr = it0[0].equals("translate");
-            if (on) it = new String[]{it0[0], it0[1], translateName().replace("Translate: ", "") + ": ON"};
+            if (shownTr) it = new String[]{it0[0], it0[1], "Hide translation"};
+            else if (on) it = new String[]{it0[0], it0[1], translateName().replace("Translate: ", "") + ": ON"};
             else if (isTr) it = new String[]{it0[0], it0[1], "Translate: OFF"};
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);

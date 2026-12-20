@@ -18,6 +18,7 @@ final class ScreenText {
     /** What the last read() left out as buttons, for the log. */
     static volatile List<String> lastSkipped = new ArrayList<>();
     private final List<Boolean> listLabel = new ArrayList<>(); // a tappable item's own text, not an icon or button
+    private final List<Boolean> editable = new ArrayList<>(); // a box being typed in
     private int visited;
     private boolean wholePage;
     private int screenLeft, screenRight;
@@ -97,6 +98,27 @@ final class ScreenText {
         return st.lines;
     }
 
+    /**
+     * The text blocks on screen now and where each is (into where), for covering them with their translation: buttons
+     * and icons left out, and boxes being typed in. Unlike read(), the reading's highlight places are not touched.
+     */
+    static List<String> visible(AccessibilityNodeInfo root, List<Rect> where) {
+        ScreenText st = new ScreenText();
+        List<String> keep = new ArrayList<>();
+        if (root == null) return keep;
+        Rect r = new Rect();
+        root.getBoundsInScreen(r);
+        st.screenLeft = r.left;
+        st.screenRight = r.right;
+        st.walk(root, 0, "", false, 0);
+        for (int i = 0; i < st.lines.size(); i++) {
+            if (st.buttons.get(i) || st.editable.get(i) || st.rects.get(i).isEmpty()) continue;
+            keep.add(st.lines.get(i));
+            where.add(st.rects.get(i));
+        }
+        return keep;
+    }
+
     static boolean buttonClass(AccessibilityNodeInfo n) {
         CharSequence c = n.getClassName();
         if (c == null) return false;
@@ -166,6 +188,7 @@ final class ScreenText {
                 boolean shortText = words(own) <= 4 && own.length() <= 40;
                 buttons.add(shortText && (iconLabel || shortTap || buttonClass(node)));
                 listLabel.add(!iconLabel && !buttonClass(node) && inList(node));
+                editable.add(node.isEditable());
                 if (shortText && (iconLabel || shortTap || buttonClass(node)) && skippedExamples.size() < 6) {
                     skippedExamples.add(own + " (" + node.getClassName() + ")");
                 }
