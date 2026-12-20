@@ -6,6 +6,7 @@
     android:accessibilityEventTypes="typeWindowStateChanged|typeViewScrolled|typeWindowsChanged|typeWindowContentChanged"
     android:accessibilityFeedbackType="feedbackSpoken"
     android:canPerformGestures="true"
+    android:accessibilityFlags="flagRetrieveInteractiveWindows"
     android:canRetrieveWindowContent="true"
     android:canTakeScreenshot="true"
     android:isAccessibilityTool="true"

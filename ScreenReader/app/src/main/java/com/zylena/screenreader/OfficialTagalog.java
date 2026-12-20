@@ -182,27 +182,28 @@ final class OfficialTagalog {
     /** seen: the first language shown before the last scroll; the same one after it means the end of the list. */
     private void findTagalog(int g, String book, int step, Runnable then, String seen) {
         if (g != gen) return;
-        AccessibilityNodeInfo tl = findAny(n -> str(n.getText()).trim().endsWith("(Tagalog)") && n.isVisibleToUser());
+        AccessibilityNodeInfo tl = findAny(n -> label(n).endsWith("(Tagalog)") && n.isVisibleToUser());
         if (tl != null) {
-            Logs.d(svc, "official Tagalog: found " + str(tl.getText()).trim());
-            target = str(tl.getText()).trim().replaceAll("\\s*\\(Tagalog\\)$", "");
+            Logs.d(svc, "official Tagalog: found " + label(tl));
+            target = label(tl).replaceAll("\\s*\\(Tagalog\\)$", "");
+            if (!REF.matcher(target).matches()) target = null; // (the code in a line of its own: read from the top)
             press(tl);
             tl.recycle();
             main.postDelayed(() -> openBook(g, 0, then), 700);
             return;
         }
-        AccessibilityNodeInfo lang = findAny(n -> str(n.getText()).trim().matches(".+ \\((?:[A-Z][a-z]+ ?){1,3}\\)") && n.isVisibleToUser());
+        AccessibilityNodeInfo lang = findAny(n -> LANG.matcher(label(n)).find() && n.isVisibleToUser());
         if (lang == null) {
-            if (step < 8) { // the list not up yet
+            if (step < 12) { // the list not up yet
                 main.postDelayed(() -> findTagalog(g, book, step + 1, then, seen), 400);
                 return;
             }
             // The list never came: the tap missed. Not taken as "no Tagalog", so the next Read tries again.
-            Logs.d(svc, "official Tagalog: the languages list did not open, translating instead");
+            Logs.d(svc, "official Tagalog: the languages list did not open, translating instead; on the screen: " + shown());
             then.run();
             return;
         }
-        String first = str(lang.getText()).trim();
+        String first = label(lang);
         if (step == 0 || seen == null) Logs.d(svc, "official Tagalog: the languages list is open (" + first + " …)");
         boolean end = first.equals(seen) || step > 40;
         if (!end) {
@@ -309,6 +310,30 @@ final class OfficialTagalog {
         svc.dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p, 0, 60)).build(), null, null);
     }
 
+    /** A line of the languages list: "JE 11.1 (Hungarian)", "(Southern Sotho)". */
+    private static final java.util.regex.Pattern LANG = java.util.regex.Pattern.compile("^(?:\\S+ [0-9]+\\.[0-9]+ )?\\((?:[A-Z][a-z]+ ?){1,3}\\)$");
+
+    /** For the log when the list isn't found: each window (kind, app) and its first lines. */
+    private String shown() {
+        StringBuilder b = new StringBuilder();
+        for (AccessibilityWindowInfo w : svc.getWindows()) {
+            AccessibilityNodeInfo r = w.getRoot();
+            b.append("[window ").append(w.getType()).append(' ').append(r == null ? "?" : str(r.getPackageName())).append(':');
+            if (r != null) {
+                final int[] k = {0};
+                AccessibilityNodeInfo none = first(r, n -> {
+                    String t = label(n);
+                    if (!t.isEmpty() && k[0]++ < 6) b.append(" \"").append(t.length() > 30 ? t.substring(0, 30) + "…" : t).append('"');
+                    return false;
+                });
+                if (none != null) none.recycle();
+                r.recycle();
+            }
+            b.append("] ");
+        }
+        return b.length() == 0 ? "no windows shared" : b.toString().trim();
+    }
+
     private static final java.util.regex.Pattern REF = java.util.regex.Pattern.compile("[0-9]?[A-Za-z]{1,6}[0-9]? [0-9]+\\.[0-9]+");
 
     private static AccessibilityNodeInfo scroller(AccessibilityNodeInfo n) {
@@ -326,8 +351,7 @@ final class OfficialTagalog {
     /** In any of the app's windows (the languages list and the question come up in windows of their own). */
     private AccessibilityNodeInfo findAny(Predicate<AccessibilityNodeInfo> want) {
         List<AccessibilityWindowInfo> ws = svc.getWindows();
-        for (AccessibilityWindowInfo w : ws) {
-            if (w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
+        for (AccessibilityWindowInfo w : ws) { // (front first; a list may be a window of any kind)
             AccessibilityNodeInfo r = w.getRoot();
             if (r == null) continue;
             CharSequence p = r.getPackageName();
