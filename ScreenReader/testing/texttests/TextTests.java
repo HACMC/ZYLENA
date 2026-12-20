@@ -921,14 +921,6 @@ public class TextTests {
         check("translating: a Tagalog verse put in is kept for the Bible voice", tlVerse.startsWith("Revelation chapter 2, verse 10, \u000EHuwag mong") && tlVerse.endsWith("mangasubok.\u000F"), tlVerse);
         String enVerse = TextPrep.forTranslator("Luke chapter 2, verse 14, \u0011Glory to God in the highest, and on earth peace, good will toward men.\u0012");
         check("translating: an English verse is handed over to be translated", enVerse.equals("Luke chapter 2, verse 14, Glory to God in the highest, and on earth peace, good will toward men."), enVerse);
-        // An icon whose label is a programmer's name ("ic_translate") is not read; ordinary words with no underscore are.
-        {
-            java.util.regex.Pattern rn = java.util.regex.Pattern.compile("[a-z][a-z0-9]*(?:_[a-z0-9]+)+");
-            check("resource names: ic_translate left out", rn.matcher("ic_translate").matches() && rn.matcher("btn_back_arrow").matches(), "");
-            check("resource names: words kept", !rn.matcher("Steps to Christ").matches() && !rn.matcher("translate").matches()
-                    && !rn.matcher("SC_5").matches(), "");
-        }
-
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }

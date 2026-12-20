@@ -522,7 +522,7 @@ public class ReaderService extends AccessibilityService {
         fromPicture = false;
         segs = prep(lines);
         currentLine = -1;
-        turnedFor = markedFirst = shownFor = -1; // line numbers start over with every new read of the screen
+        turnedFor = markedFirst = -1; // line numbers start over with every new read of the screen
         scanned = false;
         markedAlong = -1f;
         Logs.d(this, "screen " + pkg + ": " + lines.size() + " lines, " + segs.size() + " pieces, "
@@ -777,7 +777,6 @@ public class ReaderService extends AccessibilityService {
     private int turnedFor = -1;
     private int markedFirst = -1;
     private float markAlong, markedAlong = -1f;
-    private volatile int shownFor = -1; // the paragraph last asked to be shown on screen
     private Rect markArea = new Rect(); // the paragraph the page was last turned for: once per paragraph
 
     /**
@@ -1109,11 +1108,8 @@ public class ReaderService extends AccessibilityService {
                 if (follow && !sc && !asIs && !m.r.isEmpty() && starts) keepInView(root, m.r, first);
                 m.area = readArea(root);
                 // (Not for a scanned page: putInView swipes it there, and the app's own scroll on top of that overshot.)
-                // Once per paragraph: a paragraph the app says it showed but that still has no place on the screen (EGW Writings
-                // has such a line) was asked again every few tenths of a second, and the page kept jumping.
-                if (m.r.isEmpty() && !m.nodes.isEmpty() && !sc && shownFor != first) {
+                if (m.r.isEmpty() && !m.nodes.isEmpty() && !sc) {
                     // The paragraph is further down the page: scroll it into view, like turning the page.
-                    shownFor = first;
                     m.shown = m.nodes.get(0).performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.getId());
                 }
             }
@@ -3562,23 +3558,12 @@ public class ReaderService extends AccessibilityService {
         }
         android.widget.Toast.makeText(this, "Showing the translation. Tap \u201CHide translation\u201D to see the page again.",
                 android.widget.Toast.LENGTH_LONG).show();
-        raiseOwnWindows();
-    }
-
-    /**
-     * ZYLENA's own labels back above the translation that was just laid over the page: who is speaking, the outline
-     * around the paragraph being read, what's playing, and the button, so it can still be found and tapped. (Windows
-     * come out in the order they were added; what shows up later is above the translation anyway.)
-     */
-    private void raiseOwnWindows() {
-        for (View v : new View[]{onScreenMark, nowCard, banner, whoPill, button}) {
-            if (v == null || !v.isAttachedToWindow() || !(v.getLayoutParams() instanceof WindowManager.LayoutParams)) continue;
-            WindowManager.LayoutParams lp = (WindowManager.LayoutParams) v.getLayoutParams();
+        // The button above the translation, so it can still be found and tapped.
+        if (button != null && buttonLp != null) {
             try {
-                wm.removeView(v);
-                wm.addView(v, lp);
-            } catch (Exception e) {
-                Logs.d(this, "could not bring a label above the translation: " + e.getMessage());
+                wm.removeView(button);
+                wm.addView(button, buttonLp);
+            } catch (Exception ignored) {
             }
         }
     }

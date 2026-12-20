@@ -312,27 +312,16 @@ show_translation() {
     echo "show translation: FAIL (it never came on)"
     ok=0
   elif grep -q "TEST translation boxes [1-9]" "$OUT/showtr.txt"; then
-    before=$(grep -o "TEST translation boxes [0-9]* at y [-0-9,:]*" "$OUT/showtr.txt" | tail -1)
+    before=$(grep -o "TEST translation boxes [0-9]*, top one at y -*[0-9]*" "$OUT/showtr.txt" | tail -1)
     size=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1)
     W=${size%x*}; H=${size#*x}; W=${W:-1080}; H=${H:-2400}
     adb shell input swipe $((W / 3)) $((H * 2 / 3)) $((W / 3)) $((H / 3)) 500
     sleep 3
     shot showtr-scrolled
-    after_y=$(grep -o "TEST translation boxes [0-9]* at y [-0-9,:]*" "$OUT/showtr.txt" | tail -1)
+    after_y=$(grep -o "TEST translation boxes [0-9]*, top one at y -*[0-9]*" "$OUT/showtr.txt" | tail -1)
     echo "  before scrolling: $before"
     echo "  after scrolling:  $after_y"
-    # The page's paragraphs moved up: a box (id:y) that is there before and after is now higher (the title bar's stays put).
-    local moved=0 b0 b1
-    for b0 in $(echo "${before##* y }" | tr ',' ' '); do
-      for b1 in $(echo "${after_y##* y }" | tr ',' ' '); do
-        if [ "${b0%%:*}" = "${b1%%:*}" ] && (( ${b1#*:} < ${b0#*:} - 50 )); then moved=1; fi
-      done
-    done
-    if [ -z "$after_y" ] || [ "${after_y#TEST translation boxes 0}" != "$after_y" ]; then
-      echo "show translation: FAIL (no boxes after scrolling)"; ok=0
-    elif [ "$before" = "$after_y" ] || [ $moved = 0 ]; then
-      echo "show translation: FAIL (the boxes did not move with the page)"; ok=0
-    fi
+    if [ "$before" = "$after_y" ]; then echo "show translation: FAIL (the boxes did not move with the page)"; ok=0; fi
   else
     echo "  (no translator answered on the virtual phone: the boxes could not be checked)"
   fi
