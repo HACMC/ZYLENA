@@ -30,11 +30,18 @@ jobs:
           gradle-version: 8.7
       # Builds from the old repo went up to 1.64, so numbers here start at 1.101 and Android sees an update.
       - name: Version number
+        env:
+          MSG: ${{ github.event.head_commit.message }}
+          PICKED: ${{ github.event.inputs.channel }}
         run: |
           echo "ZYLENA_VERSION=$((GITHUB_RUN_NUMBER + 100))" >> "$GITHUB_ENV"
           # Version 3 (the 2.75 app, released to everyone) starts at run 184 as 3.0; before it, 2.<n> from run 104. The number
           # above stays as Android's version code, so a 3.x installs over any 2.x.
-          echo "ZYLENA_NAME=3.$((GITHUB_RUN_NUMBER - 184))" >> "$GITHUB_ENV"
+          # A build for the test channel says so in its name ("3.5-test", in Controls > App too), so it is never mistaken
+          # for the one everyone has.
+          T=""
+          if [ "$PICKED" = test ] || { [ -z "$PICKED" ] && printf '%s' "$MSG" | grep -qi '\[test\]'; }; then T="-test"; fi
+          echo "ZYLENA_NAME=3.$((GITHUB_RUN_NUMBER - 184))$T" >> "$GITHUB_ENV"
       # The signing key lives in a secret, never in this public repository.
       - name: Signing key
         env:
@@ -177,7 +184,7 @@ jobs:
           if [ "$PICKED" = test ] || { [ -z "$PICKED" ] && printf '%s' "$MSG" | grep -qi '\[test\]'; }; then
             echo "TAG=screen-reader-test" >> "$GITHUB_ENV"
             echo "FIXED=ZYLENA-Screen-Reader-test.apk" >> "$GITHUB_ENV"
-            echo "TITLE=ZYLENA Screen Reader ${{ needs.build.outputs.name }} (test)" >> "$GITHUB_ENV"
+            echo "TITLE=ZYLENA Screen Reader ${{ needs.build.outputs.name }}" >> "$GITHUB_ENV"
             echo "PRE=true" >> "$GITHUB_ENV"
           else
             echo "TAG=screen-reader-latest" >> "$GITHUB_ENV"
