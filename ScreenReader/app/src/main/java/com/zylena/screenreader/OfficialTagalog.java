@@ -73,8 +73,10 @@ final class OfficialTagalog {
             String book = null;
             for (String t : texts) {
                 if (t.length() >= 40) all.append(t).append(' ');
-                if (book == null && t.matches("[0-9]?[A-Za-z]{1,6}[0-9]? [0-9]+\\.[0-9]+")) book = t.substring(0, t.indexOf(' '));
             }
+            // The paragraph's code after it ("DA 22.3", "1SP 105.2"): a link, so not among the texts above.
+            AccessibilityNodeInfo code = first(root, n -> REF.matcher(label(n)).matches() && n.isVisibleToUser() && onScreen(n));
+            if (code != null) book = label(code).replaceAll(" .*", "");
             if (all.length() < 80) { // (no page of a book here)
                 Logs.d(svc, "official Tagalog: no paragraphs on the screen yet (" + texts.size() + " lines)");
                 return false;
@@ -90,15 +92,24 @@ final class OfficialTagalog {
             // (A web page's picture names itself in its text or its description, whichever the app fills in.)
             AccessibilityNodeInfo icon = first(root, n -> (ICON.equals(str(n.getContentDescription()).trim()) || ICON.equals(str(n.getText()).trim()))
                     && n.isVisibleToUser() && onScreen(n));
-            if (icon == null) {
-                Logs.d(svc, "official Tagalog: no languages icon on the screen" + (book == null ? "" : " (" + book + ")") + ", translating instead");
+            if (icon == null && code == null) {
+                Logs.d(svc, "official Tagalog: no languages icon on the screen, translating instead");
                 return false;
             }
             Logs.d(svc, "official Tagalog: looking for the Tagalog book" + (book == null ? "" : " of " + book));
             final int g = ++gen;
             final String bk = book;
-            press(icon);
-            icon.recycle();
+            if (icon != null) {
+                press(icon);
+                icon.recycle();
+            } else {
+                // The icon has no name the app shares: it sits just before the paragraph's code, so a tap there.
+                Rect r = new Rect();
+                code.getBoundsInScreen(r);
+                Logs.d(svc, "official Tagalog: tapping the icon beside " + label(code));
+                tap(r.left - r.height() * 0.8f, r.exactCenterY());
+            }
+            if (code != null) code.recycle();
             main.postDelayed(() -> findTagalog(g, bk, 0, then), 700);
             return true;
         } finally {
@@ -179,6 +190,11 @@ final class OfficialTagalog {
 
     // ---------------------------------------------------------------- nodes
 
+    private static String label(AccessibilityNodeInfo n) {
+        String t = str(n.getText()).trim();
+        return t.isEmpty() ? str(n.getContentDescription()).trim() : t;
+    }
+
     private static String str(CharSequence c) {
         return c == null ? "" : c.toString();
     }
@@ -205,10 +221,16 @@ final class OfficialTagalog {
         if (t != null) t.recycle();
         Rect r = new Rect();
         n.getBoundsInScreen(r);
+        tap(r.exactCenterX(), r.exactCenterY());
+    }
+
+    private void tap(float x, float y) {
         Path p = new Path();
-        p.moveTo(r.exactCenterX(), r.exactCenterY());
+        p.moveTo(Math.max(1, x), Math.max(1, y));
         svc.dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p, 0, 60)).build(), null, null);
     }
+
+    private static final java.util.regex.Pattern REF = java.util.regex.Pattern.compile("[0-9]?[A-Za-z]{1,6}[0-9]? [0-9]+\\.[0-9]+");
 
     private static AccessibilityNodeInfo scroller(AccessibilityNodeInfo n) {
         AccessibilityNodeInfo t = n.getParent();
