@@ -154,8 +154,10 @@ final class OfficialTagalog {
             Logs.d(svc, "official Tagalog: looking for the Tagalog book" + (book == null ? "" : " of " + book));
             final int g = ++gen;
             final String bk = book;
-            if (icon != null) {
-                press(icon);
+            if (icon != null) { // a finger tap (a web page's picture may ignore a click sent to it)
+                Rect ir = new Rect();
+                icon.getBoundsInScreen(ir);
+                tap(ir.exactCenterX(), ir.exactCenterY());
                 icon.recycle();
             } else {
                 // The icon has no name the app shares: it sits just before the paragraph's code, so a tap there.
@@ -174,6 +176,11 @@ final class OfficialTagalog {
 
     /** The languages list: "(Tagalog)" tapped, scrolling down the list to find it. */
     private void findTagalog(int g, String book, int step, Runnable then) {
+        findTagalog(g, book, step, then, null);
+    }
+
+    /** seen: the first language shown before the last scroll; the same one after it means the end of the list. */
+    private void findTagalog(int g, String book, int step, Runnable then, String seen) {
         if (g != gen) return;
         AccessibilityNodeInfo tl = findAny(n -> str(n.getText()).trim().endsWith("(Tagalog)") && n.isVisibleToUser());
         if (tl != null) {
@@ -185,28 +192,44 @@ final class OfficialTagalog {
             return;
         }
         AccessibilityNodeInfo lang = findAny(n -> str(n.getText()).trim().matches(".+ \\((?:[A-Z][a-z]+ ?){1,3}\\)") && n.isVisibleToUser());
-        if (lang == null && step < 4) { // the list not up yet
-            main.postDelayed(() -> findTagalog(g, book, step + 1, then), 400);
-            return;
-        }
-        boolean moved = false;
-        if (lang != null && step < 25) {
-            AccessibilityNodeInfo list = scroller(lang);
-            if (list != null) {
-                moved = list.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);
-                list.recycle();
+        if (lang == null) {
+            if (step < 8) { // the list not up yet
+                main.postDelayed(() -> findTagalog(g, book, step + 1, then, seen), 400);
+                return;
             }
-        }
-        if (lang != null) lang.recycle();
-        if (moved) {
-            main.postDelayed(() -> findTagalog(g, book, Math.max(step, 4) + 1, then), 350);
+            // The list never came: the tap missed. Not taken as "no Tagalog", so the next Read tries again.
+            Logs.d(svc, "official Tagalog: the languages list did not open, translating instead");
+            then.run();
             return;
         }
-        // The end of the list (or no list): this book has no Tagalog. The list is closed and the English is read.
-        if (lang != null) svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK);
+        String first = str(lang.getText()).trim();
+        if (step == 0 || seen == null) Logs.d(svc, "official Tagalog: the languages list is open (" + first + " …)");
+        boolean end = first.equals(seen) || step > 40;
+        if (!end) {
+            AccessibilityNodeInfo list = scroller(lang);
+            boolean moved = list != null && list.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);
+            if (!moved) { // a list that only moves under a finger: a swipe up over it
+                Rect r = new Rect();
+                if (list != null) list.getBoundsInScreen(r);
+                else lang.getBoundsInScreen(r);
+                int h = svc.getResources().getDisplayMetrics().heightPixels;
+                float top = list != null ? r.top + r.height() * 0.25f : h * 0.3f, bottom = list != null ? r.bottom - r.height() * 0.2f : h * 0.75f;
+                Path p = new Path();
+                p.moveTo(r.exactCenterX(), bottom);
+                p.lineTo(r.exactCenterX(), top);
+                svc.dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p, 0, 350)).build(), null, null);
+            }
+            if (list != null) list.recycle();
+            lang.recycle();
+            main.postDelayed(() -> findTagalog(g, book, step + 1, then, first), moved ? 350 : 700);
+            return;
+        }
+        lang.recycle();
+        // The end of the list: this book has no Tagalog. The list is closed and the English is read, translated.
+        svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK);
         if (book != null) none.add(book);
-        Logs.d(svc, "official Tagalog: none for " + (book == null ? "this book" : book) + ", translating instead");
-        main.postDelayed(then, lang != null ? 600 : 0);
+        Logs.d(svc, "official Tagalog: the list ends at " + first + ", none for " + (book == null ? "this book" : book) + ", translating instead");
+        main.postDelayed(then, 600);
     }
 
     /** "Open Book?": "Remember my choice" ticked, then "On new screen". Not asked again once remembered. */
