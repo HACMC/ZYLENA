@@ -43,6 +43,8 @@ public class ReaderService extends AccessibilityService {
     private TranslateOverlay overlay;
     private ImageView button;
     private WindowManager.LayoutParams buttonLp;
+    private OfficialTagalog official;
+    private boolean opening; // the Tagalog book is being opened before reading
     private final Runnable autoRead = this::readScreen;
     private long lastAutoRead;
 
@@ -73,6 +75,7 @@ public class ReaderService extends AccessibilityService {
         Logs.catchCrashes(this);
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
         overlay = new TranslateOverlay(this, wm);
+        official = new OfficialTagalog(this);
         Translate.watcher = this::showNetNote;
         Speaker.get(this).whoChanged = this::showWho; // "Show who is speaking"
         if (look == null) {
@@ -4751,8 +4754,12 @@ public class ReaderService extends AccessibilityService {
 
     private void toggle() {
         Speaker sp = Speaker.get(this);
-        Logs.d(this, sp.isSpeaking() || scanning || placing ? "button: stop" : "button: read");
-        if (scanning || placing) {
+        Logs.d(this, sp.isSpeaking() || scanning || placing || opening ? "button: stop" : "button: read");
+        if (opening) { // Stop while the Tagalog book was being opened
+            opening = false;
+            official.cancel();
+            hideBanner();
+        } else if (scanning || placing) {
             cancelScan();
             if (early) sp.stop(); // the last paragraph was still being read while the next page was scanned
         } else if (sp.isSpeaking()) {
@@ -4765,7 +4772,16 @@ public class ReaderService extends AccessibilityService {
         else if (sp.isPaused()) sp.resume();
         else {
             Bible.newReading(); // verses are read once until the reading ends
-            readScreen();
+            // EGW Writings with Translate on Tagalog: the book's own Tagalog edition is opened first, when it has one.
+            if (official != null && official.start(() -> {
+                if (!opening) return;
+                opening = false;
+                hideBanner();
+                readScreen();
+            })) {
+                opening = true;
+                showBanner("Opening the Tagalog book\u2026");
+            } else readScreen();
         }
     }
 

@@ -1,0 +1,239 @@
+package com.zylena.screenreader;
+
+import android.accessibilityservice.AccessibilityService;
+import android.accessibilityservice.GestureDescription;
+import android.graphics.Path;
+import android.graphics.Rect;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityWindowInfo;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.function.Predicate;
+
+/**
+ * EGW Writings has many books in Tagalog, translated by people (The Desire of Ages is "Bukal ng Buhay"). Each paragraph
+ * has a small languages icon: its list names the same paragraph in other languages, "BB 11.1 (Tagalog)" among them.
+ * With Translate on Tagalog, Read first opens the Tagalog book this way (on a new screen, the choice remembered), so
+ * the reading is the real book instead of a machine's translation. A book with no Tagalog is translated as before.
+ */
+final class OfficialTagalog {
+    static final String EGW = "com.whiteestate.egwwritings";
+    private static final String ICON = "ic_translate";
+
+    private final AccessibilityService svc;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    /** Books (by their short code, "SC", "1SP") seen to have no Tagalog: not looked for again. */
+    private final Set<String> none = new HashSet<>();
+    private int gen;
+
+    OfficialTagalog(AccessibilityService svc) {
+        this.svc = svc;
+    }
+
+    /** Stops a search going on (Stop was pressed). */
+    void cancel() {
+        gen++;
+    }
+
+    /**
+     * Opens the Tagalog book of the English one on the screen, then runs then(true); then(false) at once (or after a
+     * look) when there is nothing to do: not EGW Writings, Translate not on Tagalog, already Tagalog, or no Tagalog.
+     */
+    boolean start(Runnable then) {
+        if (!Prefs.translateTo(svc).equals("fil")) return false;
+        AccessibilityNodeInfo root = svc.getRootInActiveWindow();
+        if (root == null) return false;
+        try {
+            CharSequence p = root.getPackageName();
+            if (p == null || !EGW.equals(p.toString())) return false;
+            List<Rect> where = new ArrayList<>();
+            List<String> texts = ScreenText.visible(root, where);
+            StringBuilder all = new StringBuilder();
+            String book = null;
+            for (String t : texts) {
+                if (t.length() >= 40) all.append(t).append(' ');
+                if (book == null && t.matches("[0-9]?[A-Za-z]{1,6}[0-9]? [0-9]+\\.[0-9]+")) book = t.substring(0, t.indexOf(' '));
+            }
+            if (all.length() < 80) return false; // (no page of a book here)
+            if (TextPrep.detect(all.toString()).equals(TextPrep.FIL)) return false; // the Tagalog book already
+            if (book != null && none.contains(book)) return false;
+            AccessibilityNodeInfo icon = first(root, n -> ICON.equals(str(n.getContentDescription())) && n.isVisibleToUser() && onScreen(n));
+            if (icon == null) return false;
+            Logs.d(svc, "official Tagalog: looking for the Tagalog book" + (book == null ? "" : " of " + book));
+            final int g = ++gen;
+            final String bk = book;
+            press(icon);
+            icon.recycle();
+            main.postDelayed(() -> findTagalog(g, bk, 0, then), 700);
+            return true;
+        } finally {
+            root.recycle();
+        }
+    }
+
+    /** The languages list: "(Tagalog)" tapped, scrolling down the list to find it. */
+    private void findTagalog(int g, String book, int step, Runnable then) {
+        if (g != gen) return;
+        AccessibilityNodeInfo tl = findAny(n -> str(n.getText()).trim().endsWith("(Tagalog)") && n.isVisibleToUser());
+        if (tl != null) {
+            Logs.d(svc, "official Tagalog: found " + str(tl.getText()).trim());
+            press(tl);
+            tl.recycle();
+            main.postDelayed(() -> openBook(g, 0, then), 700);
+            return;
+        }
+        AccessibilityNodeInfo lang = findAny(n -> str(n.getText()).trim().matches(".+ \\((?:[A-Z][a-z]+ ?){1,3}\\)") && n.isVisibleToUser());
+        if (lang == null && step < 4) { // the list not up yet
+            main.postDelayed(() -> findTagalog(g, book, step + 1, then), 400);
+            return;
+        }
+        boolean moved = false;
+        if (lang != null && step < 25) {
+            AccessibilityNodeInfo list = scroller(lang);
+            if (list != null) {
+                moved = list.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);
+                list.recycle();
+            }
+        }
+        if (lang != null) lang.recycle();
+        if (moved) {
+            main.postDelayed(() -> findTagalog(g, book, Math.max(step, 4) + 1, then), 350);
+            return;
+        }
+        // The end of the list (or no list): this book has no Tagalog. The list is closed and the English is read.
+        if (lang != null) svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK);
+        if (book != null) none.add(book);
+        Logs.d(svc, "official Tagalog: none for " + (book == null ? "this book" : book) + ", translating instead");
+        main.postDelayed(then, lang != null ? 600 : 0);
+    }
+
+    /** "Open Book?": "Remember my choice" ticked, then "On new screen". Not asked again once remembered. */
+    private void openBook(int g, int step, Runnable then) {
+        if (g != gen) return;
+        AccessibilityNodeInfo newScreen = findAny(n -> "On new screen".equalsIgnoreCase(str(n.getText()).trim()));
+        if (newScreen == null) {
+            if (step < 4) {
+                main.postDelayed(() -> openBook(g, step + 1, then), 350);
+                return;
+            }
+            Logs.d(svc, "official Tagalog: the book opened (the choice was remembered)");
+            main.postDelayed(() -> {
+                if (g == gen) then.run();
+            }, 1800);
+            return;
+        }
+        AccessibilityNodeInfo remember = findAny(n -> str(n.getText()).trim().equalsIgnoreCase("Remember my choice"));
+        if (remember != null) {
+            AccessibilityNodeInfo box = remember.isCheckable() ? AccessibilityNodeInfo.obtain(remember)
+                    : first(remember.getParent(), AccessibilityNodeInfo::isCheckable);
+            if (box != null && !box.isChecked()) press(box);
+            if (box == null) press(remember);
+            if (box != null) box.recycle();
+            remember.recycle();
+        }
+        final AccessibilityNodeInfo ns = newScreen;
+        main.postDelayed(() -> {
+            press(ns);
+            ns.recycle();
+            Logs.d(svc, "official Tagalog: opened on a new screen, the choice remembered");
+            main.postDelayed(() -> {
+                if (g == gen) then.run();
+            }, 2200);
+        }, 300);
+    }
+
+    // ---------------------------------------------------------------- nodes
+
+    private static String str(CharSequence c) {
+        return c == null ? "" : c.toString();
+    }
+
+    private boolean onScreen(AccessibilityNodeInfo n) {
+        Rect r = new Rect();
+        n.getBoundsInScreen(r);
+        int w = svc.getResources().getDisplayMetrics().widthPixels, h = svc.getResources().getDisplayMetrics().heightPixels;
+        return !r.isEmpty() && r.left >= 0 && r.right <= w && r.top >= 0 && r.bottom <= h;
+    }
+
+    /** Taps a node: its own click (or its tappable parent's), else a finger tap on its middle. */
+    private void press(AccessibilityNodeInfo n) {
+        AccessibilityNodeInfo t = AccessibilityNodeInfo.obtain(n);
+        for (int i = 0; i < 4 && t != null; i++) {
+            if (t.isClickable() && t.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                t.recycle();
+                return;
+            }
+            AccessibilityNodeInfo up = t.getParent();
+            t.recycle();
+            t = up;
+        }
+        if (t != null) t.recycle();
+        Rect r = new Rect();
+        n.getBoundsInScreen(r);
+        Path p = new Path();
+        p.moveTo(r.exactCenterX(), r.exactCenterY());
+        svc.dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p, 0, 60)).build(), null, null);
+    }
+
+    private static AccessibilityNodeInfo scroller(AccessibilityNodeInfo n) {
+        AccessibilityNodeInfo t = n.getParent();
+        for (int i = 0; i < 8 && t != null; i++) {
+            if (t.isScrollable()) return t;
+            AccessibilityNodeInfo up = t.getParent();
+            t.recycle();
+            t = up;
+        }
+        if (t != null) t.recycle();
+        return null;
+    }
+
+    /** In any of the app's windows (the languages list and the question come up in windows of their own). */
+    private AccessibilityNodeInfo findAny(Predicate<AccessibilityNodeInfo> want) {
+        List<AccessibilityWindowInfo> ws = svc.getWindows();
+        for (AccessibilityWindowInfo w : ws) {
+            if (w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
+            AccessibilityNodeInfo r = w.getRoot();
+            if (r == null) continue;
+            CharSequence p = r.getPackageName();
+            AccessibilityNodeInfo got = p != null && EGW.equals(p.toString()) ? first(r, want) : null;
+            r.recycle();
+            if (got != null) return got;
+        }
+        AccessibilityNodeInfo r = svc.getRootInActiveWindow();
+        if (r == null) return null;
+        AccessibilityNodeInfo got = first(r, want);
+        r.recycle();
+        return got;
+    }
+
+    /** The first node (in reading order) that is wanted; the caller recycles it. */
+    private static AccessibilityNodeInfo first(AccessibilityNodeInfo root, Predicate<AccessibilityNodeInfo> want) {
+        if (root == null) return null;
+        java.util.ArrayDeque<AccessibilityNodeInfo> todo = new java.util.ArrayDeque<>();
+        todo.add(AccessibilityNodeInfo.obtain(root));
+        AccessibilityNodeInfo found = null;
+        int seen = 0;
+        while (!todo.isEmpty()) {
+            AccessibilityNodeInfo n = todo.pollFirst();
+            if (found == null && ++seen < 4000) {
+                if (want.test(n)) {
+                    found = n;
+                    continue;
+                }
+                List<AccessibilityNodeInfo> kids = new ArrayList<>();
+                for (int i = 0; i < n.getChildCount(); i++) {
+                    AccessibilityNodeInfo c = n.getChild(i);
+                    if (c != null) kids.add(c);
+                }
+                for (int i = kids.size() - 1; i >= 0; i--) todo.addFirst(kids.get(i)); // depth first, in order
+            }
+            n.recycle();
+        }
+        return found;
+    }
+}
