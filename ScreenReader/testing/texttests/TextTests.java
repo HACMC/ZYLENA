@@ -921,6 +921,25 @@ public class TextTests {
         check("translating: a Tagalog verse put in is kept for the Bible voice", tlVerse.startsWith("Revelation chapter 2, verse 10, \u000EHuwag mong") && tlVerse.endsWith("mangasubok.\u000F"), tlVerse);
         String enVerse = TextPrep.forTranslator("Luke chapter 2, verse 14, \u0011Glory to God in the highest, and on earth peace, good will toward men.\u0012");
         check("translating: an English verse is handed over to be translated", enVerse.equals("Luke chapter 2, verse 14, Glory to God in the highest, and on earth peace, good will toward men."), enVerse);
+        // A fixed word is fixed in its whole family: the owner's "sumaway" = "su-ma-wai" also gives sinaway, nagsaway, saway.
+        {
+            List<String[]> was = TextPrep.userSay;
+            TextPrep.userSay = new ArrayList<>();
+            String f1 = TextPrep.sayTagalog("Sinaway niya sila, at sumaway din si Pablo; ang nagsaway ay tama.");
+            check("family: sinaway from the built-in sumaway", f1.contains("Sina-wai") && f1.contains("su-ma-wai") && f1.contains("nag-sa-wai"), f1);
+            String f2 = TextPrep.sayTagalog("Ang mga gurong tapat at ang guro.");
+            check("family: gurong and guro", f2.contains("gu-rong") && f2.contains("gu-ro."), f2);
+            String f3 = TextPrep.sayTagalog("Ang kondisyon, ang posisyon, at ang liksyon.");
+            check("-syon: kon-dis-yon after a vowel, likshon after a consonant", f3.contains("kon-dis-yon") && f3.contains("posis-yon") && f3.contains("likshon"), f3);
+            String f4 = TextPrep.sayTagalog("Ang bahay ay malaki at maganda; siya ay masaya.");
+            check("family: other words left alone", f4.equals("Ang bahay ay malaki at maganda; siya ay masaya."), f4);
+            TextPrep.userSay = new ArrayList<>(Arrays.asList(new String[]{"lumakad", "lu-ma-kad"}, new String[]{"nyo", "ninyo"}));
+            String f5 = TextPrep.sayTagalog("Naglakad sila at lumalakad pa; ang lakad nyo.");
+            check("family: the owner's lumakad gives naglakad, lumalakad, lakad", f5.contains("Nag-la-kad") && f5.contains("luma-la-kad")
+                    && f5.contains("la-kad ninyo"), f5);
+            TextPrep.userSay = was;
+        }
+
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }

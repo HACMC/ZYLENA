@@ -171,7 +171,7 @@ final class TextPrep {
         }
     }
 
-    /** "-syon" is said "-shon" (liksyon = lik-SHON); the Tagalog voice says "lik-si-yon". */
+    /** "-syon" is said "-shon" after a consonant (liksyon = lik-SHON) and "s-yon" after a vowel (kondis-yon); the voice says "si-yon". */
     private static final Pattern SYON = Pattern.compile("(?<=\\p{L})([sS])([yY])([oO][nN])(?=g?\\b|es\\b)");
 
     private static final Pattern NAME = Pattern.compile("\\b[Zz][Yy][Ll][Ee][Nn][Aa]\\b");
@@ -375,6 +375,7 @@ final class TextPrep {
             s = modernTagalog(s);
             s = voiceSay(s); // a word the contraction gave back ("gayo'y" is "gayon ay") is said as it is said anywhere else
         }
+        s = WordFamily.say(s, userSay); // the built-in fixes, and every form of a fixed word ("sinaway" as "sumaway" was fixed)
         s = learnedSplits(s);
         if (respellNames) for (int i = 0; i < TAGALOG_SAY.length; i++) s = TAGALOG_SAY_P[i].matcher(s).replaceAll(TAGALOG_SAY[i][1]);
         if (!respellSyon) return s;
@@ -388,7 +389,10 @@ final class TextPrep {
             while (a > 0 && Character.isLetter(s.charAt(a - 1))) a--;
             while (z < s.length() && Character.isLetter(s.charAt(z))) z++;
             if (mine.contains(s.substring(a, z).toLowerCase(Locale.ROOT))) continue;
-            m.appendReplacement(sb, m.group(1) + (Character.isUpperCase(m.group(2).charAt(0)) ? "H" : "h") + m.group(3));
+            // After a vowel the s closes the syllable before ("kondisyon" is "kon-dis-yon", as the owner fixed it); after a
+            // consonant it is "sh" ("liksyon" is "lik-shon").
+            if ("aeiouAEIOU".indexOf(s.charAt(m.start() - 1)) >= 0) m.appendReplacement(sb, m.group(1) + "-" + m.group(2) + m.group(3));
+            else m.appendReplacement(sb, m.group(1) + (Character.isUpperCase(m.group(2).charAt(0)) ? "H" : "h") + m.group(3));
         }
         m.appendTail(sb);
         return sb.toString();

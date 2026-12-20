@@ -211,8 +211,8 @@ final class TranslateOverlay {
                 tops.add(Math.floorMod(b.getKey().hashCode(), 100000) + ":" + ((FrameLayout.LayoutParams) b.getValue().getLayoutParams()).topMargin);
             }
             java.util.Collections.sort(tops);
-            String at = String.join(",", tops);
-            String now = boxes.size() + (boxes.isEmpty() ? "" : " at y " + at);
+            String ys = String.join(",", tops);
+            String now = boxes.size() + (boxes.isEmpty() ? "" : " at y " + ys);
             if (!now.equals(lastTold)) Logs.t(svc, "translation boxes " + now);
             lastTold = now;
         }
