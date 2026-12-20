@@ -4537,6 +4537,10 @@ public class ReaderService extends AccessibilityService {
         final int ballSize = Theme.dp(this, Math.round(34 * scale));
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
+        // The rows line up on the button's side, so short ones sit next to it rather than out in the middle. (Set before
+        // the first layout, so the places the phone test reads are the rows' real places.)
+        if (buttonLp != null) col.setGravity(buttonLp.x + buttonLp.width / 2 > getResources().getDisplayMetrics().widthPixels / 2
+                ? Gravity.END : Gravity.START);
         for (String[] it0 : items) {
             String[] it = it0;
             boolean shownTr = it0[0].equals("showtr") && overlay != null && overlay.isOn();
@@ -4606,8 +4610,6 @@ public class ReaderService extends AccessibilityService {
             button.getLocationOnScreen(b);
             int cx = b[0] + button.getWidth() / 2 - o[0], cy = b[1] + button.getHeight() / 2 - o[1];
             boolean right = cx > f.getWidth() / 2;
-            // The rows line up on the button's side, so short ones sit next to it rather than out in the middle.
-            col.setGravity(right ? Gravity.END : Gravity.START);
             int gap = Theme.dp(this, 8), w = col.getWidth(), h = col.getHeight();
             int x = right ? cx - button.getWidth() / 2 - gap - w : cx + button.getWidth() / 2 + gap;
             int y = cy - h / 2;
