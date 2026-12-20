@@ -370,6 +370,10 @@ final class TextPrep {
     }
 
     static String sayTagalog(String s) {
+        return Stress.mark(respelled(s)); // last, the stressed vowel marked, so the voice doesn't guess (sawáy, liwánag)
+    }
+
+    private static String respelled(String s) {
         s = voiceSay(s);
         if (modernSpelling) {
             s = modernTagalog(s);

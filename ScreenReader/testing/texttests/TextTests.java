@@ -940,6 +940,27 @@ public class TextTests {
             TextPrep.userSay = was;
         }
 
+        // Tagalog stress from the dictionary: the stressed vowel marked; forms keep their root's; two-way words left alone.
+        try {
+            Stress.load(new java.io.FileInputStream("app/src/main/assets/tl_stress.txt"));
+            check("stress: the word list loaded", Stress.size() > 15000, "" + Stress.size());
+            String st1 = TextPrep.sayTagalog("Ang aklat ay nasa liwanag, ngunit ang baling ay hindi.");
+            check("stress: aklát, liwánag, ngúnit marked; baling (two ways) left", st1.contains("aklát") && st1.contains("liwánag")
+                    && st1.contains("ngúnit") && st1.contains(" baling "), st1);
+            List<String[]> was = TextPrep.userSay;
+            TextPrep.userSay = new ArrayList<>();
+            String st2 = TextPrep.sayTagalog("Nagsusulat siya at ang liksyon at kondisyon.");
+            check("stress: a form keeps its root's stress; fixed and -syon words untouched", st2.contains("Nagsusúlat") && st2.contains("likshon")
+                    && st2.contains("kon-dis-yon"), st2);
+            TextPrep.userSay = was;
+            Stress.on = false;
+            String st3 = TextPrep.sayTagalog("Ang aklat.");
+            check("stress: off leaves the words as written", st3.equals("Ang aklat."), st3);
+            Stress.on = true;
+        } catch (java.io.IOException e) {
+            check("stress: the word list is there", false, e.toString());
+        }
+
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }
