@@ -1067,7 +1067,17 @@ final class Speaker {
         }
         String context = i > 0 ? runs.get(i - 1).text : "";
         final long began = System.currentTimeMillis();
-        Translate.text(ctx, source, s.lang, context, out -> main.post(() -> {
+        final Translate.Done[] got = new Translate.Done[1];
+        got[0] = out -> main.post(() -> {
+            if (gen != generation) return;
+            // No translation (no internet, or the free translators asking to wait): with internet allowed, the English is
+            // not read instead; the reading waits here and asks again, and goes on by itself once it is translated.
+            if ((out == null || out.trim().isEmpty()) && Prefs.useInternet(ctx)) {
+                main.postDelayed(() -> {
+                    if (gen == generation) Translate.text(ctx, source, s.lang, context, got[0]);
+                }, 15_000);
+                return;
+            }
             p.out = out;
             p.by = out == null ? "nobody" : Translate.lastBy;
             p.took = System.currentTimeMillis() - began;
@@ -1081,7 +1091,8 @@ final class Speaker {
                 p.waiter = null;
                 w.run();
             }
-        }));
+        });
+        Translate.text(ctx, source, s.lang, context, got[0]);
         return p;
     }
 

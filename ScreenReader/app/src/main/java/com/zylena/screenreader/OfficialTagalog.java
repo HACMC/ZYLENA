@@ -47,10 +47,26 @@ final class OfficialTagalog {
     boolean start(Runnable then) {
         if (!Prefs.translateTo(svc).equals("fil")) return false;
         AccessibilityNodeInfo root = svc.getRootInActiveWindow();
+        if (root == null || root.getPackageName() == null || !EGW.equals(root.getPackageName().toString())) {
+            // (The window in front may be a moment behind, just after a menu closed: EGW Writings' own window, if it is up.)
+            for (AccessibilityWindowInfo w : svc.getWindows()) {
+                if (w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
+                AccessibilityNodeInfo r = w.getRoot();
+                if (r != null && r.getPackageName() != null && EGW.equals(r.getPackageName().toString())) {
+                    if (root != null) root.recycle();
+                    root = r;
+                    break;
+                }
+                if (r != null) r.recycle();
+            }
+        }
         if (root == null) return false;
         try {
             CharSequence p = root.getPackageName();
-            if (p == null || !EGW.equals(p.toString())) return false;
+            if (p == null || !EGW.equals(p.toString())) {
+                if (p != null && p.toString().equals(svc.getPackageName())) Logs.d(svc, "official Tagalog: ZYLENA's own window is in front");
+                return false;
+            }
             List<Rect> where = new ArrayList<>();
             List<String> texts = ScreenText.visible(root, where);
             StringBuilder all = new StringBuilder();
@@ -59,8 +75,14 @@ final class OfficialTagalog {
                 if (t.length() >= 40) all.append(t).append(' ');
                 if (book == null && t.matches("[0-9]?[A-Za-z]{1,6}[0-9]? [0-9]+\\.[0-9]+")) book = t.substring(0, t.indexOf(' '));
             }
-            if (all.length() < 80) return false; // (no page of a book here)
-            if (TextPrep.detect(all.toString()).equals(TextPrep.FIL)) return false; // the Tagalog book already
+            if (all.length() < 80) { // (no page of a book here)
+                Logs.d(svc, "official Tagalog: no paragraphs on the screen yet (" + texts.size() + " lines)");
+                return false;
+            }
+            if (TextPrep.detect(all.toString()).equals(TextPrep.FIL)) { // the Tagalog book already
+                Logs.d(svc, "official Tagalog: the page is Tagalog already");
+                return false;
+            }
             if (book != null && none.contains(book)) {
                 Logs.d(svc, "official Tagalog: " + book + " has none (seen before), translating");
                 return false;

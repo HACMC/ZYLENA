@@ -879,8 +879,8 @@ final class Translate {
                     // Another paragraph sent at the same moment got the same answer: already resting, not a new refusal
                     // (the owner's log: three at once made it 10, 20 and 40 minutes within 2 seconds).
                 } else if (busy) {
-                    // Google says too many requests: respect it. 10 minutes, then 20, up to an hour if it keeps asking.
-                    waitMinutes = Math.min(60, waitMinutes == 0 ? 10 : waitMinutes * 2);
+                    // Google says too many requests: respect it. 1 minute, then 2, 4, up to 10 if it keeps asking.
+                    waitMinutes = Math.min(10, waitMinutes == 0 ? 1 : waitMinutes * 2); // (the reading waits for it now: short rests)
                     onlineOffUntil = System.currentTimeMillis() + waitMinutes * 60_000L;
                     onlineFails = 0;
                     Logs.d(c, "translate: Google asks to slow down, leaving it for " + waitMinutes + " minutes");
