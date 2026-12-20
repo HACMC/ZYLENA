@@ -961,6 +961,14 @@ public class TextTests {
             check("stress: the word list is there", false, e.toString());
         }
 
+        // An icon whose label is a programmer's name ("ic_translate") is not read; ordinary words with no underscore are.
+        {
+            java.util.regex.Pattern rn = java.util.regex.Pattern.compile("[a-z][a-z0-9]*(?:_[a-z0-9]+)+");
+            check("resource names: ic_translate left out", rn.matcher("ic_translate").matches() && rn.matcher("btn_back_arrow").matches(), "");
+            check("resource names: words kept", !rn.matcher("Steps to Christ").matches() && !rn.matcher("translate").matches()
+                    && !rn.matcher("SC_5").matches(), "");
+        }
+
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }

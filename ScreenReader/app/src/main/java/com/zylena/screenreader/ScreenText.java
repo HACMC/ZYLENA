@@ -236,8 +236,13 @@ final class ScreenText {
         if ((t == null || t.length() == 0) && n.isEditable()) t = n.getHintText();
         if (t == null) return "";
         if (n.isPassword()) return "";
-        return t.toString().trim();
+        String s = t.toString().trim();
+        // A programmer's name for an icon left as its label ("ic_translate", "btn_back_arrow"): not something to read.
+        if (RESOURCE_NAME.matcher(s).matches()) return "";
+        return s;
     }
+
+    private static final java.util.regex.Pattern RESOURCE_NAME = java.util.regex.Pattern.compile("[a-z][a-z0-9]*(?:_[a-z0-9]+)+");
 
     private boolean isOffScreen(AccessibilityNodeInfo n) {
         n.getBoundsInScreen(bounds);

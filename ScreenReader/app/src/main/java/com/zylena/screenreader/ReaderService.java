@@ -522,7 +522,7 @@ public class ReaderService extends AccessibilityService {
         fromPicture = false;
         segs = prep(lines);
         currentLine = -1;
-        turnedFor = markedFirst = -1; // line numbers start over with every new read of the screen
+        turnedFor = markedFirst = shownFor = -1; // line numbers start over with every new read of the screen
         scanned = false;
         markedAlong = -1f;
         Logs.d(this, "screen " + pkg + ": " + lines.size() + " lines, " + segs.size() + " pieces, "
@@ -777,6 +777,7 @@ public class ReaderService extends AccessibilityService {
     private int turnedFor = -1;
     private int markedFirst = -1;
     private float markAlong, markedAlong = -1f;
+    private volatile int shownFor = -1; // the paragraph last asked to be shown on screen
     private Rect markArea = new Rect(); // the paragraph the page was last turned for: once per paragraph
 
     /**
@@ -1108,8 +1109,11 @@ public class ReaderService extends AccessibilityService {
                 if (follow && !sc && !asIs && !m.r.isEmpty() && starts) keepInView(root, m.r, first);
                 m.area = readArea(root);
                 // (Not for a scanned page: putInView swipes it there, and the app's own scroll on top of that overshot.)
-                if (m.r.isEmpty() && !m.nodes.isEmpty() && !sc) {
+                // Once per paragraph: a paragraph the app says it showed but that still has no place on the screen (EGW Writings
+                // has such a line) was asked again every few tenths of a second, and the page kept jumping.
+                if (m.r.isEmpty() && !m.nodes.isEmpty() && !sc && shownFor != first) {
                     // The paragraph is further down the page: scroll it into view, like turning the page.
+                    shownFor = first;
                     m.shown = m.nodes.get(0).performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.getId());
                 }
             }
