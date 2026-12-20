@@ -61,9 +61,17 @@ final class OfficialTagalog {
             }
             if (all.length() < 80) return false; // (no page of a book here)
             if (TextPrep.detect(all.toString()).equals(TextPrep.FIL)) return false; // the Tagalog book already
-            if (book != null && none.contains(book)) return false;
-            AccessibilityNodeInfo icon = first(root, n -> ICON.equals(str(n.getContentDescription())) && n.isVisibleToUser() && onScreen(n));
-            if (icon == null) return false;
+            if (book != null && none.contains(book)) {
+                Logs.d(svc, "official Tagalog: " + book + " has none (seen before), translating");
+                return false;
+            }
+            // (A web page's picture names itself in its text or its description, whichever the app fills in.)
+            AccessibilityNodeInfo icon = first(root, n -> (ICON.equals(str(n.getContentDescription()).trim()) || ICON.equals(str(n.getText()).trim()))
+                    && n.isVisibleToUser() && onScreen(n));
+            if (icon == null) {
+                Logs.d(svc, "official Tagalog: no languages icon on the screen" + (book == null ? "" : " (" + book + ")") + ", translating instead");
+                return false;
+            }
             Logs.d(svc, "official Tagalog: looking for the Tagalog book" + (book == null ? "" : " of " + book));
             final int g = ++gen;
             final String bk = book;
