@@ -3558,12 +3558,23 @@ public class ReaderService extends AccessibilityService {
         }
         android.widget.Toast.makeText(this, "Showing the translation. Tap \u201CHide translation\u201D to see the page again.",
                 android.widget.Toast.LENGTH_LONG).show();
-        // The button above the translation, so it can still be found and tapped.
-        if (button != null && buttonLp != null) {
+        raiseOwnWindows();
+    }
+
+    /**
+     * ZYLENA's own labels back above the translation that was just laid over the page: who is speaking, the outline
+     * around the paragraph being read, what's playing, and the button, so it can still be found and tapped. (Windows
+     * come out in the order they were added; what shows up later is above the translation anyway.)
+     */
+    private void raiseOwnWindows() {
+        for (View v : new View[]{onScreenMark, nowCard, banner, whoPill, button}) {
+            if (v == null || !v.isAttachedToWindow() || !(v.getLayoutParams() instanceof WindowManager.LayoutParams)) continue;
+            WindowManager.LayoutParams lp = (WindowManager.LayoutParams) v.getLayoutParams();
             try {
-                wm.removeView(button);
-                wm.addView(button, buttonLp);
-            } catch (Exception ignored) {
+                wm.removeView(v);
+                wm.addView(v, lp);
+            } catch (Exception e) {
+                Logs.d(this, "could not bring a label above the translation: " + e.getMessage());
             }
         }
     }
