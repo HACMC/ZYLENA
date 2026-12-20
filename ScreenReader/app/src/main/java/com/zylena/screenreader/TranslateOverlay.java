@@ -206,9 +206,13 @@ final class TranslateOverlay {
         shown = Math.max(shown, boxes.size());
         cost = SystemClock.uptimeMillis() - began;
         if (Logs.toLogcat) { // for the phone test: the boxes are there, and move with the page
-            int top = Integer.MAX_VALUE;
-            for (FrameLayout b : boxes.values()) top = Math.min(top, ((FrameLayout.LayoutParams) b.getLayoutParams()).topMargin);
-            String now = boxes.size() + (boxes.isEmpty() ? "" : ", top one at y " + top);
+            List<String> tops = new ArrayList<>(); // each box as id:y, the id from its text
+            for (Map.Entry<String, FrameLayout> b : boxes.entrySet()) {
+                tops.add(Math.floorMod(b.getKey().hashCode(), 100000) + ":" + ((FrameLayout.LayoutParams) b.getValue().getLayoutParams()).topMargin);
+            }
+            java.util.Collections.sort(tops);
+            String at = String.join(",", tops);
+            String now = boxes.size() + (boxes.isEmpty() ? "" : " at y " + at);
             if (!now.equals(lastTold)) Logs.t(svc, "translation boxes " + now);
             lastTold = now;
         }
