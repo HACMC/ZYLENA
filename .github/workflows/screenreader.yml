@@ -166,10 +166,16 @@ jobs:
           for a in $(gh release view screen-reader-latest --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' 2>/dev/null); do
             gh release delete-asset screen-reader-latest "$a" --repo "$GITHUB_REPOSITORY" -y || true
           done
+      # The same APK also under a name without the version, so one link always downloads the newest:
+      # https://github.com/<owner>/<repo>/releases/download/screen-reader-latest/ZYLENA-Screen-Reader.apk
+      - name: Copy the APK under a name that never changes
+        run: cp apk/ZYLENA-Screen-Reader-*.apk apk/ZYLENA-Screen-Reader.apk
       - name: Publish as a release (direct APK download)
         uses: softprops/action-gh-release@v2
         with:
           tag_name: screen-reader-latest
           name: ZYLENA Screen Reader ${{ needs.build.outputs.name }}
-          body: "Version ${{ needs.build.outputs.name }}. Download the APK below and install it. In ZYLENA, Controls > App shows the installed version."
-          files: apk/ZYLENA-Screen-Reader-*.apk
+          body: "Version ${{ needs.build.outputs.name }}. Download the APK below and install it (both files are the same app; ZYLENA-Screen-Reader.apk always has the newest, so its link can be shared). In ZYLENA, Controls > App shows the installed version."
+          files: |
+            apk/ZYLENA-Screen-Reader-*.apk
+            apk/ZYLENA-Screen-Reader.apk
