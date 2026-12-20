@@ -1,0 +1,29 @@
+name: Promote the test build to everyone
+# Run by hand (Actions > Promote the test build to everyone > Run workflow): the APK on the test release, already tried,
+# becomes the one behind the never-changing link that every user downloads. Nothing is built again.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Copy the test APK to the everyone release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          R: ${{ github.repository }}
+        run: |
+          mkdir apk && cd apk
+          gh release download screen-reader-test --repo "$R" --pattern 'ZYLENA-Screen-Reader-2.*.apk'
+          f=$(ls ZYLENA-Screen-Reader-2.*.apk | head -1)
+          [ -n "$f" ] || { echo "no APK on the test release"; exit 1; }
+          v=${f#ZYLENA-Screen-Reader-}; v=${v%.apk}
+          cp "$f" ZYLENA-Screen-Reader.apk
+          for a in $(gh release view screen-reader-latest --repo "$R" --json assets -q '.assets[].name'); do
+            gh release delete-asset screen-reader-latest "$a" --repo "$R" -y || true
+          done
+          gh release upload screen-reader-latest "$f" ZYLENA-Screen-Reader.apk --repo "$R" --clobber
+          gh release edit screen-reader-latest --repo "$R" --title "ZYLENA Screen Reader $v" \
+            --notes "Version $v. Download the APK below and install it (both files are the same app; the one without a version number always has the newest, so its link can be shared). In ZYLENA, Controls > App shows the installed version."
+          echo "everyone now gets $v"

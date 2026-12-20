@@ -5,6 +5,12 @@ on:
       - 'ScreenReader/**'
       - '.github/workflows/screenreader.yml'
   workflow_dispatch:
+    inputs:
+      channel:
+        description: "Who gets this build: everyone (the never-changing link) or test (only the test link)"
+        type: choice
+        options: [everyone, test]
+        default: everyone
 permissions:
   contents: write
 jobs:
@@ -159,23 +165,44 @@ jobs:
         with:
           name: ZYLENA-Screen-Reader-apk
           path: apk
+      # Two channels. "everyone": the release behind the never-changing link that all users download. "test": a separate
+      # release only the owner uses, so an edit can be tried before it reaches everyone. A push whose commit message has
+      # [test] in it goes to test; anything else goes to everyone. The Promote workflow moves a tested build to everyone.
+      - name: Choose the channel
+        env:
+          MSG: ${{ github.event.head_commit.message }}
+          PICKED: ${{ github.event.inputs.channel }}
+        run: |
+          if [ "$PICKED" = test ] || { [ -z "$PICKED" ] && printf '%s' "$MSG" | grep -qi '\[test\]'; }; then
+            echo "TAG=screen-reader-test" >> "$GITHUB_ENV"
+            echo "FIXED=ZYLENA-Screen-Reader-test.apk" >> "$GITHUB_ENV"
+            echo "TITLE=ZYLENA Screen Reader ${{ needs.build.outputs.name }} (test)" >> "$GITHUB_ENV"
+            echo "PRE=true" >> "$GITHUB_ENV"
+          else
+            echo "TAG=screen-reader-latest" >> "$GITHUB_ENV"
+            echo "FIXED=ZYLENA-Screen-Reader.apk" >> "$GITHUB_ENV"
+            echo "TITLE=ZYLENA Screen Reader ${{ needs.build.outputs.name }}" >> "$GITHUB_ENV"
+            echo "PRE=false" >> "$GITHUB_ENV"
+          fi
       - name: Remove older APKs from the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for a in $(gh release view screen-reader-latest --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' 2>/dev/null); do
-            gh release delete-asset screen-reader-latest "$a" --repo "$GITHUB_REPOSITORY" -y || true
+          for a in $(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' 2>/dev/null); do
+            gh release delete-asset "$TAG" "$a" --repo "$GITHUB_REPOSITORY" -y || true
           done
       # The same APK also under a name without the version, so one link always downloads the newest:
-      # https://github.com/<owner>/<repo>/releases/download/screen-reader-latest/ZYLENA-Screen-Reader.apk
+      # https://github.com/<owner>/<repo>/releases/download/screen-reader-latest/ZYLENA-Screen-Reader.apk (everyone)
+      # https://github.com/<owner>/<repo>/releases/download/screen-reader-test/ZYLENA-Screen-Reader-test.apk (test)
       - name: Copy the APK under a name that never changes
-        run: cp apk/ZYLENA-Screen-Reader-*.apk apk/ZYLENA-Screen-Reader.apk
+        run: cp apk/ZYLENA-Screen-Reader-*.apk "apk/$FIXED"
       - name: Publish as a release (direct APK download)
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: screen-reader-latest
-          name: ZYLENA Screen Reader ${{ needs.build.outputs.name }}
-          body: "Version ${{ needs.build.outputs.name }}. Download the APK below and install it (both files are the same app; ZYLENA-Screen-Reader.apk always has the newest, so its link can be shared). In ZYLENA, Controls > App shows the installed version."
+          tag_name: ${{ env.TAG }}
+          name: ${{ env.TITLE }}
+          prerelease: ${{ env.PRE }}
+          body: "Version ${{ needs.build.outputs.name }}. Download the APK below and install it (both files are the same app; the one without a version number always has the newest, so its link can be shared). In ZYLENA, Controls > App shows the installed version."
           files: |
-            apk/ZYLENA-Screen-Reader-*.apk
-            apk/ZYLENA-Screen-Reader.apk
+            apk/ZYLENA-Screen-Reader-2.*.apk
+            apk/${{ env.FIXED }}
