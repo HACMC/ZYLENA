@@ -238,14 +238,20 @@ final class OfficialTagalog {
         if (g != gen) return;
         AccessibilityNodeInfo newScreen = findAny(n -> "On new screen".equalsIgnoreCase(str(n.getText()).trim()));
         if (newScreen == null) {
-            if (step < 4) {
+            // The question can take a few seconds to come; with the choice remembered, the Tagalog page comes instead.
+            if (tagalogPage()) {
+                Logs.d(svc, "official Tagalog: the Tagalog book is open (the choice was remembered)");
+                main.postDelayed(() -> {
+                    if (g == gen) then.run();
+                }, 800);
+                return;
+            }
+            if (step < 20) {
                 main.postDelayed(() -> openBook(g, step + 1, then), 350);
                 return;
             }
-            Logs.d(svc, "official Tagalog: the book opened (the choice was remembered)");
-            main.postDelayed(() -> {
-                if (g == gen) then.run();
-            }, 1800);
+            Logs.d(svc, "official Tagalog: neither the Open Book question nor the Tagalog page came, reading what is there");
+            then.run();
             return;
         }
         AccessibilityNodeInfo remember = findAny(n -> str(n.getText()).trim().equalsIgnoreCase("Remember my choice"));
@@ -266,6 +272,22 @@ final class OfficialTagalog {
                 if (g == gen) then.run();
             }, 2200);
         }, 300);
+    }
+
+    /** Whether the page in front is a book page in Tagalog (the Tagalog book has opened). */
+    private boolean tagalogPage() {
+        AccessibilityNodeInfo root = svc.getRootInActiveWindow();
+        if (root == null) return false;
+        try {
+            if (root.getPackageName() == null || !EGW.equals(root.getPackageName().toString())) return false;
+            StringBuilder all = new StringBuilder();
+            for (String t : ScreenText.visible(root, new ArrayList<>())) {
+                if (t.length() >= 40) all.append(t).append(' ');
+            }
+            return all.length() >= 80 && TextPrep.detect(all.toString()).equals(TextPrep.FIL);
+        } finally {
+            root.recycle();
+        }
     }
 
     // ---------------------------------------------------------------- nodes
