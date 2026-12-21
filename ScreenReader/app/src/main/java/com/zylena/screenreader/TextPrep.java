@@ -290,8 +290,10 @@ final class TextPrep {
             {"panaho'y", "pa-na-hoy"}, {"lutuang-bakal", "lu-tu-ang-bakal"}, {"pagibig", "pag-ibig"}, {"tabak", "ta-bak"},
             {"sinubok", "si-nu-book"}, {"bulaan", "bula-an"}, {"diosdiosan", "dios-dyosan"}, {"sinoman", "si-no-man"},
             {"sinagoga", "si-na-go-ga"}, {"luklukang", "luk-lu-kang"}, {"wari", "wa-ri"}, {"Bukalan", "Buka-lan"},
-            {"magpalaanakin", "mag-pa-la-ana-kin"}, {"kinapal", "kina-pal"}, {"supilin", "su-pil-lin"}, {"propesiya", "prope-siiya"},
-            {"ganapin", "ga-na-pin"}, {"mangawala", "ma-nga-wala"}, {"katisuran", "ka-ti-suran"}};
+            {"magpalaanakin", "mag-pa-la-ana-kin"}, {"kinapal", "kina-pal"}, {"supilin", "su-pil-lin"}, {"propesiya", "pro-pe-si-ya"},
+            {"ganapin", "ga-na-pin"}, {"mangawala", "ma-nga-wala"}, {"katisuran", "ka-ti-suran"},
+            // Heard wrong with "Sounds wrong" (Dec 2026): a misprint in The Desire of Ages' Tagalog, and the Spanish "Verbo".
+            {"himppawid", "himpapawid"}, {"Verbo", "Berbo"}, {"patotoo", "pa-to-to-o"}};
     private static final Pattern[] VOICE_SAY_P = new Pattern[VOICE_SAY.length];
 
     static {
@@ -327,7 +329,7 @@ final class TextPrep {
             + "karalitaan karayaan kasaganaan kasakunaan kasamaan kasamaang kasiraan kataasan kataastaasan katandaan maaaring "
             + "maalaman maasias mabalitaan makaraan mangaawit mataas matataas naalaala naalaman nabalitaan nagdaan nagkaanak "
             + "nakakaalam nakaraan nakukutaan paanan paanong pababayaan pabayaan pagaani pagkaalipin pagkaraan paraan paraang "
-            + "paraanin pinabayaan pinakaalaala pinakaari pinaraan talaan ").trim().split(" ")));
+            + "paraanin pinabayaan pinakaalaala pinakaari pinaraan talaan maaga maari ").trim().split(" ")));
     private static final Pattern AA_WORD = Pattern.compile("(?<![\\p{L}'\u2019-])\\p{Ll}{4,}(?![\\p{L}'\u2019-])");
 
     /** The built-in fixes ("bulaan", "magpalaanakin") already show it, so it is on unless turned off. */
@@ -355,15 +357,23 @@ final class TextPrep {
             m.appendTail(sb);
             s = sb.toString();
         }
-        if (s.indexOf("aa") < 0 && s.indexOf("Aa") < 0 || !learnedAa()) return s;
+        if (s.indexOf("aa") < 0 && s.indexOf("Aa") < 0 && s.indexOf("uu") < 0 && s.indexOf("ii") < 0 || !learnedAa()) return s;
         java.util.Set<String> mine = new java.util.HashSet<>();
-        for (String[] p : userSay) mine.add(p[0].toLowerCase(Locale.ROOT));
+        for (String[] p : userSay) {
+            mine.add(p[0].toLowerCase(Locale.ROOT));
+            for (String w : p[1].toLowerCase(Locale.ROOT).split("[^\\p{L}]+")) mine.add(w);
+        }
+        // (A respelling that doubles a vowel on purpose, "earliier", "realiziing", is left as it is.)
+        for (String[] p : VOICE_SAY) for (String w : p[1].toLowerCase(Locale.ROOT).split("[^\\p{L}]+")) mine.add(w);
         java.util.regex.Matcher m = AA_WORD.matcher(s);
         StringBuffer sb = new StringBuffer();
         while (m.find()) {
             String w = m.group();
-            if (w.length() < 6 || w.indexOf("aa") < 0 || AA_COMMON.contains(w) || mine.contains(w)) continue;
-            m.appendReplacement(sb, w.replace("aa", "a-a"));
+            if (w.length() < 5 || AA_COMMON.contains(w) || mine.contains(w)) continue;
+            // "pinagtutuunan", "maiiwan", "aagos" (heard with "Sounds wrong"): the voice runs "uu" and "ii" together too.
+            String split = w.replace("aa", "a-a").replace("uu", "u-u").replace("ii", "i-i");
+            if (split.equals(w)) continue;
+            m.appendReplacement(sb, split);
         }
         m.appendTail(sb);
         return sb.toString();
