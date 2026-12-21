@@ -4023,6 +4023,29 @@ public class ReaderService extends AccessibilityService {
         showFaultCard();
     }
 
+    /**
+     * A word sounded wrong (said badly): the words heard just then are saved on the fault list at once, with the voice,
+     * so the log lists them all for new pronunciations. Nothing to answer, and reading goes on.
+     */
+    private void markSoundsWrong() {
+        Speaker sp = Speaker.get(this);
+        String near = sp.wordsNow();
+        if (near.isEmpty()) {
+            android.widget.Toast.makeText(this, "Nothing is being read now.", android.widget.Toast.LENGTH_SHORT).show();
+            return;
+        }
+        StringBuilder d = new StringBuilder();
+        String app = pkg == null || pkg.isEmpty() ? "" : appLabel(pkg);
+        if (!app.isEmpty()) d.append("app: ").append(app).append('\n');
+        d.append("heard: \"").append(near).append("\"\n");
+        Speaker.Now n = sp.now;
+        if (n != null) d.append("  by ").append(n.who).append(" \u00B7 ").append(n.voice).append('\n');
+        Faults.add(this, true, "sounds wrong", d.toString());
+        Logs.d(this, "MARK sounds wrong: " + near);
+        faultButton(); // (the count goes up)
+        android.widget.Toast.makeText(this, "Saved: " + (near.length() > 60 ? near.substring(0, 60) + "\u2026" : near), android.widget.Toast.LENGTH_SHORT).show();
+    }
+
     private void showFaultCard() {
         hideFaultCard();
         // While "What's playing" is open (the owner is checking how it reads), the question is asked on that card.
@@ -4144,11 +4167,14 @@ public class ReaderService extends AccessibilityService {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.addView(faultChip("\u2691  That was wrong", false, v -> markWrong()), chipLp(true));
+        // "Sounds wrong": one tap while listening saves the words just heard (no questions, reading goes on).
+        row.addView(faultChip("\uD83D\uDD0A  Sounds wrong", false, v -> markSoundsWrong()), chipLp(true));
+        row.addView(faultChip("\u2691  That was wrong", false, v -> markWrong()), chipLp(false));
+        nowFaultBox.addView(row);
         int n = Faults.count(this);
         TextView count = Theme.body(this, n == 0 ? "No faults saved" : n == 1 ? "1 fault saved" : n + " faults saved", Theme.MUTED, 12);
-        row.addView(count, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        nowFaultBox.addView(row);
+        count.setPadding(0, Theme.dp(this, 6), 0, 0);
+        nowFaultBox.addView(count);
     }
 
     private void toggleNowCard() {

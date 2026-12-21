@@ -473,6 +473,31 @@ final class Speaker {
     }
 
     /**
+     * For "Sounds wrong": the words heard just now, a little before the voice's place and a little after it (the tap comes
+     * just after the word), from what the voice is given (the Tagalog, when translated). "" when nothing is being read.
+     */
+    String wordsNow() {
+        List<TextPrep.Seg> rs = currentRuns;
+        if (rs == null || rs.isEmpty() || !isSpeaking()) return "";
+        TextPrep.Seg r = rs.get(Math.max(0, Math.min(curRun, rs.size() - 1)));
+        Now n = now;
+        String t = n != null && n.text != null && !n.text.isEmpty() ? n.text : r.text;
+        t = TextPrep.unmark(t).replace('\n', ' ');
+        if (t.length() <= 110) return t.trim();
+        int pos = (int) (spokenFraction(r) * t.length());
+        int a = Math.max(0, pos - 80), b = Math.min(t.length(), pos + 30);
+        if (a > 0) {
+            int sp = t.indexOf(' ', a);
+            if (sp >= 0 && sp < b) a = sp + 1;
+        }
+        if (b < t.length()) {
+            int sp = t.lastIndexOf(' ', b);
+            if (sp > a) b = sp;
+        }
+        return (a > 0 ? "\u2026" : "") + t.substring(a, b).trim() + (b < t.length() ? "\u2026" : "");
+    }
+
+    /**
      * For the "sounded wrong" mark: everything the reader decided for the sentence being said (and the one before), so what sounded
      * wrong can be found and fixed, with no need to describe it.
      */
