@@ -834,6 +834,50 @@ final class Translate {
         return sb.append(said.substring(at)).toString();
     }
 
+    private static final java.util.regex.Pattern SENTENCE = java.util.regex.Pattern.compile("[^.!?\u2026]+[.!?\u2026]*[\"\u201D\u2019')]*\\s*");
+
+    /**
+     * Google sometimes gives a long paragraph back with only its first sentence in Tagalog ("Alam ng Diyos ang wakas mula
+     * sa simula. He knew, before the birth of Jacob…"): the sentences still in English are sent again on their own.
+     */
+    static String englishLeft(Context c, String said, String from, String to) {
+        if (!"tl".equals(to)) return said;
+        java.util.List<int[]> eng = new java.util.ArrayList<>();
+        java.util.regex.Matcher m = SENTENCE.matcher(said);
+        while (m.find()) {
+            String t = m.group().trim();
+            if (t.split("\\s+").length >= 4 && TextPrep.EN.equals(TextPrep.detect(t))) eng.add(new int[]{m.start(), m.end()});
+        }
+        if (eng.isEmpty()) return said;
+        // All of them in one request, a line each (one request per sentence made Google refuse).
+        StringBuilder ask = new StringBuilder();
+        for (int[] e : eng) ask.append(ask.length() == 0 ? "" : "\n").append(said.substring(e[0], e[1]).trim().replace('\n', ' '));
+        String[] back;
+        try {
+            String tr = google(c, ask.toString(), from, to);
+            back = tr == null ? new String[0] : tr.split("\\s*\n\\s*");
+        } catch (Exception ex) {
+            return said; // busy: left as it is
+        }
+        if (back.length != eng.size()) {
+            Logs.d(c, "translate: " + eng.size() + " sentences came back in English; asked again, the lines did not match");
+            return said;
+        }
+        StringBuilder sb = new StringBuilder();
+        int at = 0, fixed = 0;
+        for (int k = 0; k < eng.size(); k++) {
+            int[] e = eng.get(k);
+            String t = said.substring(e[0], e[1]), tr = back[k].trim();
+            if (tr.isEmpty() || TextPrep.EN.equals(TextPrep.detect(tr))) continue;
+            sb.append(said, at, e[0]).append(tr).append(Character.isWhitespace(t.charAt(t.length() - 1)) ? " " : "");
+            at = e[1];
+            fixed++;
+        }
+        if (fixed == 0) return said;
+        Logs.d(c, "translate: " + fixed + (fixed == 1 ? " sentence" : " sentences") + " came back in English, translated again");
+        return sb.append(said.substring(at)).toString();
+    }
+
     private static void translate(Context c, String text, String fromLang, Done out) {
         if (!Net.online(c)) {
             noOnline(c, text, fromLang, out);
@@ -858,6 +902,7 @@ final class Translate {
                 try {
                     said = google(c, text, from, to);
                     if (said != null) said = leftOver(c, text, said, from, to);
+                    if (said != null) said = englishLeft(c, said, from, to);
                     if (said != null) lastBy = "Google free";
                 } catch (Exception e) {
                     Logs.d(c, "translate online failed: " + e);
