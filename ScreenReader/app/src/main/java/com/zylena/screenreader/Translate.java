@@ -55,6 +55,17 @@ final class Translate {
         out.done(null);
     }
 
+    static final String PHONE = "Internet is slow: the phone is translating for now";
+
+    /**
+     * A paragraph the online translators could not do for a minute: the phone's own translator does it, so the reading
+     * goes on (waiting on and on read nothing at all). The next paragraphs try online first again.
+     */
+    static void byPhone(Context c, String text, String fromLang, Done out) {
+        trouble(c, PHONE);
+        offline(c, text, fromLang, out);
+    }
+
     private Translate() {
     }
 
@@ -65,7 +76,7 @@ final class Translate {
 
     private static int onlineFails, waitMinutes;
     private static long onlineOffUntil;
-    private static final java.util.concurrent.ExecutorService net = java.util.concurrent.Executors.newFixedThreadPool(3); // a few paragraphs at once
+    private static final java.util.concurrent.ExecutorService net = java.util.concurrent.Executors.newSingleThreadExecutor(); // one paragraph at a time: several at once made Google refuse (HTTP 429)
 
     /** Names a translator would translate as words ("White" becomes "puti"): kept as they are. */
     private static final java.util.regex.Pattern KEEP = java.util.regex.Pattern.compile(
@@ -886,9 +897,9 @@ final class Translate {
                     Logs.d(c, "translate: Google asks to slow down, leaving it for " + waitMinutes + " minutes");
                 } else if (asked && ++onlineFails >= 2) {
                     // Not answering: leave it for a while, rather than waiting on every paragraph.
-                    onlineOffUntil = System.currentTimeMillis() + 10 * 60_000L;
+                    onlineOffUntil = System.currentTimeMillis() + 60_000L; // (the reading waits for it: a short rest)
                     onlineFails = 0;
-                    Logs.d(c, "translate: Google not answering, leaving it for 10 minutes");
+                    Logs.d(c, "translate: Google not answering, leaving it for 1 minute");
                 }
                 if (got != null && !got.isEmpty()) {
                     trouble(c, null);

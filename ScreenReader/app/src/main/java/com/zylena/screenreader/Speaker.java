@@ -1093,11 +1093,19 @@ final class Speaker {
         String context = i > 0 ? runs.get(i - 1).text : "";
         final long began = System.currentTimeMillis();
         final Translate.Done[] got = new Translate.Done[1];
+        final int[] tries = {0};
         got[0] = out -> main.post(() -> {
             if (gen != generation) return;
             // No translation (no internet, or the free translators asking to wait): with internet allowed, the English is
-            // not read instead; the reading waits here and asks again, and goes on by itself once it is translated.
+            // not read instead; the reading waits here and asks again. After a minute (the owner: "never read") the phone's
+            // own translator does this paragraph, and the next ones try online again.
             if ((out == null || out.trim().isEmpty()) && Prefs.useInternet(ctx)) {
+                if (++tries[0] > 4) {
+                    tries[0] = 0; // (the phone's translator failing too: online again, and so on)
+                    Logs.d(ctx, "translate: lines " + s.line + "-" + runs.get(last).lastLine + " waited a minute, the phone translates them");
+                    Translate.byPhone(ctx, source, s.lang, got[0]);
+                    return;
+                }
                 main.postDelayed(() -> {
                     if (gen == generation) Translate.text(ctx, source, s.lang, context, got[0]);
                 }, 15_000);
