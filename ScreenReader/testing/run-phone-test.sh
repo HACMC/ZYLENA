@@ -242,7 +242,9 @@ that_was_wrong() {
   adb logcat -v epoch ZYLENA:I '*:S' > "$OUT/wrong.txt" &
   local WL=$!
   for n in 0 1 2; do
-    adb shell input tap "$BX" "$BY"
+    # Tapped again only if the menu did not open: a second tap on an open menu closed it, and the row's place
+    # (logged late, under load) was then tapped on nothing.
+    grep -q "shortcuts opened" "$OUT/wrong.txt" || adb shell input tap "$BX" "$BY"
     for ((w = 0; w < 8; w++)); do
       sleep 1
       WR=$(grep -o "TEST fan wrong at [0-9]*,[0-9]*" "$OUT/wrong.txt" | tail -1 | awk '{print $5}')
@@ -259,8 +261,11 @@ that_was_wrong() {
   shot wrong-card
   kill $WL
   grep "fault" "$OUT/wrong.txt" | sed 's/^/  /'
-  if ! grep -q "fault marked: that was wrong" "$OUT/wrong.txt"; then
-    echo "that was wrong: FAIL (no fault was saved)"
+  # (Under load logcat drops lines: the fault list itself is looked at too.)
+  if ! grep -q "fault marked: that was wrong" "$OUT/wrong.txt" \
+      && ! adb shell "run-as $Z cat files/faults.txt" 2>/dev/null | grep -q "YOU MARKED: that was wrong"; then
+    echo "that was wrong: FAIL (no fault was saved; tapped $WR)"
+    grep -E "shortcuts|shortcut:|fan wrong|button" "$OUT/wrong.txt" | tail -12 | sed 's/^/  /'
     return 1
   fi
   echo "that was wrong: PASS"
