@@ -38,16 +38,40 @@ final class OfficialTagalog {
     /** Stops a search going on (Stop was pressed). */
     void cancel() {
         gen++;
+        windows(false);
+    }
+
+    /**
+     * Seeing the app's other windows (the languages list is one): only while the Tagalog book is being opened. Banking apps
+     * (Maya) won't open while a helper app may see every window, so it is not kept on.
+     */
+    private void windows(boolean on) {
+        try {
+            android.accessibilityservice.AccessibilityServiceInfo info = svc.getServiceInfo();
+            if (info == null) return;
+            int f = android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS;
+            if (((info.flags & f) != 0) == on) return;
+            info.flags = on ? info.flags | f : info.flags & ~f;
+            svc.setServiceInfo(info);
+        } catch (Exception e) {
+            Logs.d(svc, "official Tagalog: could not " + (on ? "see" : "stop seeing") + " the app's windows (" + e + ")");
+        }
     }
 
     /**
      * Opens the Tagalog book of the English one on the screen, then runs then(true); then(false) at once (or after a
      * look) when there is nothing to do: not EGW Writings, Translate not on Tagalog, already Tagalog, or no Tagalog.
      */
-    boolean start(Runnable then) {
+    boolean start(Runnable done) {
         if (!Prefs.translateTo(svc).equals("fil")) return false;
         target = null;
+        windows(true);
+        final Runnable then = () -> {
+            windows(false);
+            done.run();
+        };
         int r = look(then);
+        if (r == NONE) windows(false);
         if (r != WAIT) return r == STARTED;
         // EGW Writings shares a page's text only a moment after a reader first asks: looked at again shortly.
         final int g = ++gen;
