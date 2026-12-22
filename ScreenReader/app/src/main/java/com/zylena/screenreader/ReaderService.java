@@ -3565,13 +3565,23 @@ public class ReaderService extends AccessibilityService {
         }
         android.widget.Toast.makeText(this, "Showing the translation. Tap \u201CHide translation\u201D to see the page again.",
                 android.widget.Toast.LENGTH_LONG).show();
-        // The button above the translation, so it can still be found and tapped.
-        if (button != null && buttonLp != null) {
-            try {
-                wm.removeView(button);
-                wm.addView(button, buttonLp);
-            } catch (Exception ignored) {
-            }
+        // The reading's outline, the "who is speaking" label, the internet note and the button go back above the
+        // translation (the owner: the outline was behind it), so the reading can be followed and the button tapped.
+        raise(onScreenMark);
+        raise(whoPill);
+        raise(netNote);
+        raise(button);
+    }
+
+    /** Puts one of ZYLENA's own windows back on top of the others (the newest window is drawn over the rest). */
+    private void raise(View v) {
+        if (v == null || v.getParent() == null || !(v.getLayoutParams() instanceof WindowManager.LayoutParams)) return;
+        WindowManager.LayoutParams lp = (WindowManager.LayoutParams) v.getLayoutParams();
+        try {
+            wm.removeView(v);
+            wm.addView(v, lp);
+        } catch (Exception e) {
+            Logs.d(this, "could not bring a window to the front: " + e);
         }
     }
 
