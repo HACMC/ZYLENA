@@ -329,7 +329,7 @@ final class TextPrep {
             + "karalitaan karayaan kasaganaan kasakunaan kasamaan kasamaang kasiraan kataasan kataastaasan katandaan maaaring "
             + "maalaman maasias mabalitaan makaraan mangaawit mataas matataas naalaala naalaman nabalitaan nagdaan nagkaanak "
             + "nakakaalam nakaraan nakukutaan paanan paanong pababayaan pabayaan pagaani pagkaalipin pagkaraan paraan paraang "
-            + "paraanin pinabayaan pinakaalaala pinakaari pinaraan talaan maaga maari ").trim().split(" ")));
+            + "paraanin pinabayaan pinakaalaala pinakaari pinaraan talaan maaga maari maunawaan unawaan nauunawaan mauunawaan naunawaan pagkaunawaan ").trim().split(" ")));
     private static final Pattern AA_WORD = Pattern.compile("(?<![\\p{L}'\u2019-])\\p{Ll}{4,}(?![\\p{L}'\u2019-])");
 
     /** The built-in fixes ("bulaan", "magpalaanakin") already show it, so it is on unless turned off. */
@@ -357,7 +357,7 @@ final class TextPrep {
             m.appendTail(sb);
             s = sb.toString();
         }
-        if (s.indexOf("aa") < 0 && s.indexOf("Aa") < 0 && s.indexOf("uu") < 0 && s.indexOf("ii") < 0 || !learnedAa()) return s;
+        if (s.indexOf("aa") < 0 && s.indexOf("Aa") < 0 || !learnedAa()) return s;
         java.util.Set<String> mine = new java.util.HashSet<>();
         for (String[] p : userSay) {
             mine.add(p[0].toLowerCase(Locale.ROOT));
@@ -370,8 +370,8 @@ final class TextPrep {
         while (m.find()) {
             String w = m.group();
             if (w.length() < 5 || AA_COMMON.contains(w) || mine.contains(w)) continue;
-            // "pinagtutuunan", "maiiwan", "aagos" (heard with "Sounds wrong"): the voice runs "uu" and "ii" together too.
-            String split = w.replace("aa", "a-a").replace("uu", "u-u").replace("ii", "i-i");
+            // (Splitting "uu" and "ii" too was tried: "titi-isin" and "kasu-utang" sounded worse, the owner heard.)
+            String split = w.replace("aa", "a-a");
             if (split.equals(w)) continue;
             m.appendReplacement(sb, split);
         }

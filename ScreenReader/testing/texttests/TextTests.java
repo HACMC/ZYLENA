@@ -443,7 +443,7 @@ public class TextTests {
             String n4 = TextPrep.say("Siya ay nagkaanak at namumuhay nang matiwasay; ang pagkaalam ay bago.", TextPrep.FIL);
             check("learned 'aa': a rare word is split", n4.contains("pagka-alam") && n4.contains("nagkaanak"), n4);
             String n5 = TextPrep.say("Kung ito ay inyong pinagtutuunan, maiiwan ang mga tao at aagos ang tubig; maaga pa, at may patotoo ng propesiya sa himppawid.", TextPrep.FIL);
-            check("Sounds wrong fixes: uu, ii and short aa split; maaga kept; patotoo, propesiya, himppawid", n5.contains("pinagtutu-unan") && n5.contains("mai-iwan")
+            check("Sounds wrong fixes: short aa split, uu and ii left; maaga kept; patotoo, propesiya, himppawid", n5.contains("pinagtutuunan") && n5.contains("maiiwan")
                     && n5.contains("a-agos") && n5.contains("maaga") && n5.contains("pa-to-to-o") && n5.contains("pro-pe-si-ya") && n5.contains("himpapawid"), n5);
         }
 
