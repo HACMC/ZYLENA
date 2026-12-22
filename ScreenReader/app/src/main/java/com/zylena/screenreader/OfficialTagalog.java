@@ -89,6 +89,10 @@ final class OfficialTagalog {
 
     /** The paragraph Read from here starts at (on the English page), or null for the whole page. */
     private Rect near;
+    /** Where the languages icon was tapped (to open the list again), and how the list is scrolled. */
+    private float[] tapAt;
+    private boolean swipe, reopened;
+    private int gone;
     /** The Tagalog paragraph's code picked in the list ("BB 11.1"), once the Tagalog book is open. */
     private String target;
 
@@ -181,16 +185,20 @@ final class OfficialTagalog {
             if (icon != null) { // a finger tap (a web page's picture may ignore a click sent to it)
                 Rect ir = new Rect();
                 icon.getBoundsInScreen(ir);
-                tap(ir.exactCenterX(), ir.exactCenterY());
+                tapAt = new float[]{ir.exactCenterX(), ir.exactCenterY()};
+                tap(tapAt[0], tapAt[1]);
                 icon.recycle();
             } else {
                 // The icon has no name the app shares: it sits just before the paragraph's code, so a tap there.
                 Rect r = new Rect();
                 code.getBoundsInScreen(r);
                 Logs.d(svc, "official Tagalog: tapping the icon beside " + label(code));
-                tap(r.left - r.height() * 0.8f, r.exactCenterY());
+                tapAt = new float[]{r.left - r.height() * 0.8f, r.exactCenterY()};
+                tap(tapAt[0], tapAt[1]);
             }
             if (code != null) code.recycle();
+            reopened = false;
+            gone = 0;
             main.postDelayed(() -> findTagalog(g, bk, 0, then), 700);
             return STARTED;
         } finally {
@@ -217,7 +225,28 @@ final class OfficialTagalog {
             return;
         }
         AccessibilityNodeInfo lang = findAny(n -> LANG.matcher(label(n)).find() && n.isVisibleToUser());
+        if (lang == null && seen != null && ++gone < 3) { // (a moment between the list's pictures as it moves)
+            main.postDelayed(() -> findTagalog(g, book, step, then, seen), 300);
+            return;
+        }
+        if (lang != null) gone = 0;
+        if (lang == null && seen != null && tapAt != null && !reopened) {
+            gone = 0;
+            // The list was open and closed when it was scrolled (Steps to Christ's long list): opened again, and scrolled
+            // the other way this time (a finger's swipe instead of the list's own scrolling, or the other way round).
+            reopened = true;
+            swipe = !swipe;
+            Logs.d(svc, "official Tagalog: the list closed when scrolled, opening it again and scrolling by " + (swipe ? "a swipe" : "the list itself"));
+            tap(tapAt[0], tapAt[1]);
+            main.postDelayed(() -> findTagalog(g, book, 0, then, null), 900);
+            return;
+        }
         if (lang == null) {
+            if (seen != null) { // closed again: not taken as "no Tagalog"
+                Logs.d(svc, "official Tagalog: the list closed again when scrolled, translating instead");
+                then.run();
+                return;
+            }
             if (step < 12) { // the list not up yet
                 main.postDelayed(() -> findTagalog(g, book, step + 1, then, seen), 400);
                 return;
@@ -232,17 +261,18 @@ final class OfficialTagalog {
         boolean end = first.equals(seen) || step > 40;
         if (!end) {
             AccessibilityNodeInfo list = scroller(lang);
-            boolean moved = list != null && list.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);
-            if (!moved) { // a list that only moves under a finger: a swipe up over it
+            boolean moved = !swipe && list != null && list.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);
+            if (step < 3) Logs.d(svc, "official Tagalog: scrolling the list by " + (moved ? "the list itself" : "a swipe"));
+            if (!moved) { // a list that only moves under a finger: a slow swipe up over its middle (not a fling)
                 Rect r = new Rect();
                 if (list != null) list.getBoundsInScreen(r);
                 else lang.getBoundsInScreen(r);
                 int h = svc.getResources().getDisplayMetrics().heightPixels;
-                float top = list != null ? r.top + r.height() * 0.25f : h * 0.3f, bottom = list != null ? r.bottom - r.height() * 0.2f : h * 0.75f;
+                float top = list != null ? r.top + r.height() * 0.3f : h * 0.35f, bottom = list != null ? r.bottom - r.height() * 0.3f : h * 0.65f;
                 Path p = new Path();
                 p.moveTo(r.exactCenterX(), bottom);
                 p.lineTo(r.exactCenterX(), top);
-                svc.dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p, 0, 350)).build(), null, null);
+                svc.dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p, 0, 600)).build(), null, null);
             }
             if (list != null) list.recycle();
             lang.recycle();
@@ -356,8 +386,8 @@ final class OfficialTagalog {
         svc.dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p, 0, 60)).build(), null, null);
     }
 
-    /** A line of the languages list: "JE 11.1 (Hungarian)", "(Southern Sotho)". */
-    private static final java.util.regex.Pattern LANG = java.util.regex.Pattern.compile("^(?:\\S+ [0-9]+\\.[0-9]+ )?\\((?:[A-Z][a-z]+ ?){1,3}\\)$");
+    /** A line of the languages list: "JE 11.1 (Hungarian)", "DTN 9.1 (Português)", "AKT 11.1 (ru)", "(Southern Sotho)". */
+    private static final java.util.regex.Pattern LANG = java.util.regex.Pattern.compile("^(?:\\S+ [0-9]+\\.[0-9]+ \\((?:\\p{L}+[ -]?){1,4}\\)|\\((?:\\p{Lu}\\p{Ll}+ ?){1,3}\\))$");
 
     /** For the log when the list isn't found: each window (kind, app) and its first lines. */
     private String shown() {
