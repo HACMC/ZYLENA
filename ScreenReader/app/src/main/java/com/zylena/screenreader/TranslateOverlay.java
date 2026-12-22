@@ -181,12 +181,20 @@ final class TranslateOverlay {
 
         Set<String> keep = new HashSet<>();
         Map<String, Integer> times = new HashMap<>();
+        List<Object[]> todo = new ArrayList<>(); // key, source, translation, place
+        StringBuilder seenNow = new StringBuilder(), seenKey = new StringBuilder(); // (the key: the same blocks, wherever scrolled)
         for (int i = 0; i < texts.size(); i++) {
             String t = texts.get(i);
             Rect r = where.get(i);
             if (r.width() < pad * 6 || r.height() < pad * 3 || !hasLetters(t)) continue;
-            if (nested(i, texts, where)) continue;
-            if (TextPrep.detect(t).equals(target)) continue; // already in that language
+            String why = nested(i, texts, where) ? "inside another" : TextPrep.detect(t).equals(target) ? "already in that language" : null;
+            if (t.length() >= 30) {
+                String line = (why == null ? (done.containsKey(t) ? "shown" : failed.contains(t) ? "not translated" : "asked") : why)
+                        + ": " + (t.length() > 50 ? t.substring(0, 50) + "\u2026" : t);
+                seenNow.append("\n  ").append(r.toShortString()).append(' ').append(line);
+                seenKey.append(line).append('\n');
+            }
+            if (why != null) continue;
             int n = times.merge(t, 1, Integer::sum);
             String key = n == 1 ? t : t + "\u0000" + n;
             String tr = done.get(t);
@@ -194,8 +202,27 @@ final class TranslateOverlay {
                 ask(t, Translate.other(target));
                 continue;
             }
-            place(key, t, tr, r, at, body, screenH, pad);
+            todo.add(new Object[]{key, t, tr, r});
             keep.add(key);
+        }
+        // One letter size for the page's boxes (each fitted alone, a longer Tagalog came out smaller than its neighbour):
+        // the size most of them fit at; a box that needs smaller still gets smaller.
+        List<Float> fits = new ArrayList<>();
+        for (Object[] d : todo) {
+            String t = (String) d[1], tr = (String) d[2];
+            Rect r = (Rect) d[3];
+            if (t.length() < 80) continue;
+            int tw = r.width() - 2 * pad, th = r.height() - 2 * pad;
+            fits.add(fitSize(tr, tw, th, pageSize(t, tw, th)));
+        }
+        fits.sort(Float::compare);
+        float common = fits.size() < 2 ? 0 : fits.get(fits.size() / 4);
+        for (Object[] d : todo) place((String) d[0], (String) d[1], (String) d[2], (Rect) d[3], at, body, screenH, pad, common);
+        // (Debug mode: what the page's blocks are and what became of each, when that changes.)
+        String blocks = seenKey.toString();
+        if (!blocks.equals(lastBlocks) && seenNow.length() > 0) {
+            lastBlocks = blocks;
+            Logs.t(svc, "show translation blocks:" + seenNow);
         }
         for (java.util.Iterator<Map.Entry<String, FrameLayout>> it = boxes.entrySet().iterator(); it.hasNext(); ) {
             Map.Entry<String, FrameLayout> b = it.next();
@@ -214,7 +241,7 @@ final class TranslateOverlay {
         }
     }
 
-    private String lastTold = "";
+    private String lastTold = "", lastBlocks = "";
 
     private String chosen;
 
@@ -281,7 +308,7 @@ final class TranslateOverlay {
         return s.replaceAll("[\\u0000-\\u0008\\u000B-\\u001F\\uE000-\\uF8FF]", "").replaceAll("[ \\t]{2,}", " ").trim();
     }
 
-    private void place(String key, String src, String tr, Rect r, int[] at, float body, int screenH, int pad) {
+    private void place(String key, String src, String tr, Rect r, int[] at, float body, int screenH, int pad, float common) {
         int w = r.width(), h = r.height(), tw = w - 2 * pad, th = h - 2 * pad;
         FrameLayout box = boxes.get(key);
         TextView tv;
@@ -304,6 +331,7 @@ final class TranslateOverlay {
         } else {
             if (seen == null || own > seen) whole.put(wk, own);
             size = fitSize(tr, tw, th, own);
+            if (common > 0 && src.length() >= 40) size = Math.min(size, common);
             boxH = Math.max(h, height(tr, tw, size) + 2 * pad); // still too long at the smallest size: the box grows
         }
         if (!tr.contentEquals(tv.getText())) tv.setText(tr);

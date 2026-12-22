@@ -140,8 +140,16 @@ final class ScreenText {
         int shared = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top);
         boolean sideBySide = Math.min(ra.right, rb.right) > Math.max(ra.left, rb.left) || Math.abs(rb.left - ra.right) < ra.height();
         // (About half a line: two paragraphs one under the other share a pixel or two at most.)
-        return sideBySide && shared > Math.min(0.4f * Math.min(ra.height(), rb.height()), 16);
+        if (sideBySide && shared > Math.min(0.4f * Math.min(ra.height(), rb.height()), 16)) return true;
+        // A link that begins the next line ("2 Corinthians 5:19" after a quotation): the paragraph goes on under it, unless
+        // the last piece ended the paragraph with its code ("SC 13.1") or the link is long (a paragraph of its own).
+        int line = rb.height(), gap = rb.top - ra.bottom;
+        return b.length() <= 40 && line > 0 && Math.abs(gap) < line * 0.3f && Math.abs(rb.left - ra.left) < line
+                && !PARA_END.matcher(a).find();
     }
+
+    /** A paragraph's code at its end, as EGW Writings prints it: "SC 13.1", "DA 22.3", "1SP 105.2". */
+    private static final java.util.regex.Pattern PARA_END = java.util.regex.Pattern.compile("(?:^|\\s)[0-9]?\\p{L}{1,6}[0-9]? [0-9]+\\.[0-9]+\\s*$");
 
     static String join(String a, String b) {
         if (b.isEmpty()) return a;
