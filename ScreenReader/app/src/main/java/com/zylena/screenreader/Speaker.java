@@ -536,9 +536,8 @@ final class Speaker {
                 continue;
             }
             int last = groupEnd(runs, i);
-            StringBuilder all = new StringBuilder();
-            for (int k = i; k <= last; k++) all.append(k > i ? " " : "").append(runs.get(k).text);
-            Translate.text(ctx, TextPrep.unmark(all.toString()), s.lang, "", out -> {
+            // (The same words the reading will ask for, so its ask finds this one, done or on its way.)
+            Translate.text(ctx, sourceOf(runs, i, last), s.lang, "", out -> {
             });
             i = last + 1;
             n++;
@@ -1053,17 +1052,8 @@ final class Speaker {
     }
 
 
-    /** Starts translating the paragraph at runs i..last, unless that was started already. Main thread. */
-    private Asked ask(List<TextPrep.Seg> runs, int gen, int i, int last) {
-        if (askedGen != gen) {
-            asked.clear();
-            askedGen = gen;
-        }
-        Asked a = asked.get(i);
-        if (a != null) return a;
-        final Asked p = new Asked();
-        asked.put(i, p);
-        TextPrep.Seg s = runs.get(i);
+    /** What the translator is given for the paragraph at runs i..last. */
+    private static String sourceOf(List<TextPrep.Seg> runs, int i, int last) {
         String all = "";
         boolean cut = false;
         for (int k = i; k <= last; k++) {
@@ -1077,7 +1067,21 @@ final class Speaker {
         }
         // (The marks around Bible text are for the voice, not for a translator; Ang Biblia's own words put in for a
         // reference stay marked, so they are kept as they are and read by the Bible voice.)
-        final String source = TextPrep.forTranslator(all);
+        return TextPrep.forTranslator(all);
+    }
+
+    /** Starts translating the paragraph at runs i..last, unless that was started already. Main thread. */
+    private Asked ask(List<TextPrep.Seg> runs, int gen, int i, int last) {
+        if (askedGen != gen) {
+            asked.clear();
+            askedGen = gen;
+        }
+        Asked a = asked.get(i);
+        if (a != null) return a;
+        final Asked p = new Asked();
+        asked.put(i, p);
+        TextPrep.Seg s = runs.get(i);
+        final String source = sourceOf(runs, i, last);
         // A quoted verse with its reference after it: the Tagalog Bible's own words, not a new translation.
         String ref = runs.get(last).ref;
         if (ref != null && s.lang.equals(TextPrep.EN)) {

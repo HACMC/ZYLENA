@@ -2222,6 +2222,8 @@ public class ReaderService extends AccessibilityService {
         int start = resumeLine();
         List<TextPrep.Seg> from = segsFrom(start);
         Logs.d(this, "whole page: reading " + lines.size() + " paragraphs" + (start > 0 ? ", from paragraph " + start : ""));
+        // The first paragraphs' translation is asked for now, while the page goes back to the top (it took 4 seconds more after).
+        Speaker.get(this).warm(from);
         startPage();
         turnedFor = markedFirst = -1;
         markedAlong = -1f;

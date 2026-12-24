@@ -159,14 +159,25 @@ final class Translate {
             out0.done(had);
             return;
         }
+        // The same paragraph asked for already and still on its way (asked ahead while the page went back to the top): this one
+        // waits for that answer instead of asking again behind it, which doubled the wait before reading.
+        synchronized (saved) {
+            Waiting w = onTheWay.get(saveAs0);
+            if (w != null && System.currentTimeMillis() - w.since < 45_000L) {
+                w.more.add(out0);
+                return;
+            }
+            onTheWay.put(saveAs0, new Waiting());
+        }
         final Done out = got0 -> {
             final String got = TextPrep.noDoubles(got0); // ("kaligayahan at kaligayahan" for "happiness and bliss")
-            if (got != null && !got.isEmpty()) {
-                synchronized (saved) {
-                    saved.put(saveAs0, got);
-                }
+            Waiting w;
+            synchronized (saved) {
+                if (got != null && !got.isEmpty()) saved.put(saveAs0, got);
+                w = onTheWay.remove(saveAs0);
             }
             out0.done(got);
+            if (w != null) for (Done d : w.more) d.done(got);
         };
         String key = Prefs.aiKey(c);
         // A name, a place or a date on its own line needs no storyteller, and the quick translator answers at once.
@@ -215,6 +226,14 @@ final class Translate {
             });
         });
     }
+
+    /** Others waiting for a translation already asked for. */
+    private static final class Waiting {
+        final long since = System.currentTimeMillis();
+        final java.util.List<Done> more = new java.util.ArrayList<>();
+    }
+
+    private static final java.util.Map<String, Waiting> onTheWay = new java.util.HashMap<>();
 
     /** The AI's last translations: reading the page again (after a stop, say) doesn't ask for them again. */
     private static final java.util.LinkedHashMap<String, String> saved = new java.util.LinkedHashMap<String, String>(64, 0.75f, true) {
