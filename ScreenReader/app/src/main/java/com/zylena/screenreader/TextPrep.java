@@ -379,6 +379,26 @@ final class TextPrep {
         return sb.toString();
     }
 
+    /**
+     * A vowel standing alone ("A.", "titik A", "O Panginoon"): the Tagalog voice said "A" as the English letter "ey" (the owner).
+     * Written as the Tagalog sound instead: ah, eh, ih, oh, uh. Not inside an abbreviation ("A.D."), a stutter or a contraction,
+     * and not a roman numeral after a chapter, book or king ("Kabanata I", "Hari I").
+     */
+    private static final Pattern LONE_VOWEL = Pattern.compile(
+            "(?<![\\p{L}\\d'\u2019.-])(?<!(?:[Kk]abanata|[Bb]ahagi|[Aa]klat|[Tt]omo|[Hh]ari|[Ss]eksiyon|[Ss]eksyon|[Cc]hapter|[Bb]ook) )"
+                    + "([AEIOUaeiou])(?![\\p{L}\\d'\u2019-]|\\.\\s?\\p{L}\\.)");
+
+    static String loneVowels(String s) {
+        java.util.regex.Matcher m = LONE_VOWEL.matcher(s);
+        if (!m.find()) return s;
+        StringBuffer sb = new StringBuffer();
+        do {
+            m.appendReplacement(sb, m.group(1) + "h");
+        } while (m.find());
+        m.appendTail(sb);
+        return sb.toString();
+    }
+
     static String sayTagalog(String s) {
         s = voiceSay(s);
         if (modernSpelling) {
@@ -386,6 +406,7 @@ final class TextPrep {
             s = voiceSay(s); // a word the contraction gave back ("gayo'y" is "gayon ay") is said as it is said anywhere else
         }
         s = learnedSplits(s);
+        s = loneVowels(s);
         if (respellNames) for (int i = 0; i < TAGALOG_SAY.length; i++) s = TAGALOG_SAY_P[i].matcher(s).replaceAll(TAGALOG_SAY[i][1]);
         if (!respellSyon) return s;
         // A word the user has said how to say is left exactly so.
