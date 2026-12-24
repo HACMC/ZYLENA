@@ -381,12 +381,13 @@ final class TextPrep {
 
     /**
      * A vowel standing alone ("A.", "titik A", "O Panginoon"): the Tagalog voice said "A" as the English letter "ey" (the owner).
-     * Written as the Tagalog sound instead: ah, eh, ih, oh, uh. Not inside an abbreviation ("A.D."), a stutter or a contraction,
+     * Written as the Tagalog sound instead: ah, eh, ih, oh, uh. Also a vowel on its own between hyphens, where a word is split for
+     * the voice: "a-ahon" was said "ey-ahon" (the owner), now "ah-ahon". Not inside an abbreviation ("A.D.") or a contraction,
      * and not a roman numeral after a chapter, book or king ("Kabanata I", "Hari I").
      */
     private static final Pattern LONE_VOWEL = Pattern.compile(
-            "(?<![\\p{L}\\d'\u2019.-])(?<!(?:[Kk]abanata|[Bb]ahagi|[Aa]klat|[Tt]omo|[Hh]ari|[Ss]eksiyon|[Ss]eksyon|[Cc]hapter|[Bb]ook) )"
-                    + "([AEIOUaeiou])(?![\\p{L}\\d'\u2019-]|\\.\\s?\\p{L}\\.)");
+            "(?<![\\p{L}\\d'\u2019.])(?<!(?:[Kk]abanata|[Bb]ahagi|[Aa]klat|[Tt]omo|[Hh]ari|[Ss]eksiyon|[Ss]eksyon|[Cc]hapter|[Bb]ook) )"
+                    + "([AEIOUaeiou])(?![\\p{L}\\d'\u2019]|\\.\\s?\\p{L}\\.)");
 
     static String loneVowels(String s) {
         java.util.regex.Matcher m = LONE_VOWEL.matcher(s);

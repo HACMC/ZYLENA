@@ -437,18 +437,18 @@ public class TextTests {
             String n2 = TextPrep.say("Siya\u2019y umalis, at ako\u2019y sumunod; ito\u2019y totoo.", TextPrep.FIL);
             check("contraction: siya'y / ako'y / ito'y keep their ending", n2.contains("Siya ay") && n2.contains("ako ay") && n2.contains("ito ay"), n2);
             String n3 = TextPrep.say("Ang mga bulaan at ang kaaway ay lumapit, at pinagpaalamaan niya sila; magaaral sila ng bulaang aral.", TextPrep.FIL);
-            String lv = TextPrep.sayTagalog("Ang titik A at ang a. O Panginoon, piliin ang E o ang i; Kabanata I, noong A.D. 31, U-una siya, ito'y aso.");
-            check("a vowel alone is said the Tagalog way (Ah, eh, Oh), not inside A.D., Kabanata I or a word", lv.contains("titik Ah ")
+            String lv = TextPrep.sayTagalog("Umahon at aahon sila. Ang titik A at ang a. O Panginoon, piliin ang E o ang i; Kabanata I, noong A.D. 31, U-una siya, ito'y aso.");
+            check("a vowel alone is said the Tagalog way (Ah, eh, Oh, ah-ahon), not inside A.D., Kabanata I or a word", lv.contains("titik Ah ") && lv.contains("ah-ahon") && lv.contains("Umahon")
                     && lv.contains("ang ah.") && lv.contains("Oh Panginoon") && lv.contains("ang Eh oh ang ih;") && lv.contains("Kabanata I,")
-                    && lv.contains("A.D.") && !lv.contains("Uh-una") && lv.contains("aso."), lv);
+                    && lv.contains("A.D.") && lv.contains("Uh-una") && lv.contains("aso."), lv);
             String usa = TextPrep.sayTagalog("binigyan siya ni Esau ng karne ng usa. Nasa USA siya.");
-            check("'usa' (deer) is said u-sa, not U.S.A.; the country in capitals stays", usa.contains("karne ng u-sa.") && usa.contains("USA siya"), usa);
+            check("'usa' (deer) is said uh-sa, not U.S.A.; the country in capitals stays", usa.contains("karne ng uh-sa.") && usa.contains("USA siya"), usa);
             check("fixes of the owner and the learned 'aa': bulaan, rare 'aa' words split, common ones left", n3.contains("bula-an") && n3.contains("kaaway") && n3.contains("pinagp"), n3);
             String n4 = TextPrep.say("Siya ay nagkaanak at namumuhay nang matiwasay; ang pagkaalam ay bago.", TextPrep.FIL);
             check("learned 'aa': a rare word is split", n4.contains("pagka-alam") && n4.contains("nagkaanak"), n4);
             String n5 = TextPrep.say("Kung ito ay inyong pinagtutuunan, maiiwan ang mga tao at aagos ang tubig; maaga pa, at may patotoo ng propesiya sa himppawid.", TextPrep.FIL);
             check("Sounds wrong fixes: short aa split, uu and ii left; maaga kept; patotoo, propesiya, himppawid", n5.contains("pinagtutuunan") && n5.contains("maiiwan")
-                    && n5.contains("a-agos") && n5.contains("maaga") && n5.contains("pa-to-to-o") && n5.contains("pro-pe-si-ya") && n5.contains("himpapawid"), n5);
+                    && n5.contains("ah-agos") && n5.contains("maaga") && n5.contains("pa-to-to-o") && n5.contains("pro-pe-si-ya") && n5.contains("himpapawid"), n5);
         }
 
         // Who speaks in a Bible dialogue: a name called and answered in one verse, "Moreover he said", the governor.
