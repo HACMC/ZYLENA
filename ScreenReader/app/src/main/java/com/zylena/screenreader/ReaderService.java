@@ -1655,6 +1655,8 @@ public class ReaderService extends AccessibilityService {
     }
 
     private String topSig = "";
+    /** The scrolling area being scrolled up to the top, kept between quick scroll-ups. */
+    private AccessibilityNodeInfo upList;
     /** The app itself leapt to its first row: the top is one quick check away, no flicking needed. */
     private boolean topJumped;
 
@@ -1740,9 +1742,12 @@ public class ReaderService extends AccessibilityService {
             // one take more than a second.)
             if (android.os.Build.VERSION.SDK_INT >= 33 && n % 6 == 0) clearCache();
             AccessibilityNodeInfo root = getRootInActiveWindow();
-            // The area that holds the text on screen; the biggest scrolling area may be another one (EGW).
-            AccessibilityNodeInfo list = root == null ? null : scrollerOfText(root, true);
+            // The area that holds the text on screen; the biggest scrolling area may be another one (EGW). Between quick
+            // scroll-ups the same area is used again (looking it up on a long page took most of a second each time).
+            AccessibilityNodeInfo list = n > 0 && n % 6 != 0 && upList != null && upList.refresh() ? upList : null;
+            if (list == null) list = root == null ? null : scrollerOfText(root, true);
             if (list == null && root != null && paragraphOnScreen(root, 60) == null) list = pageList(root);
+            upList = list;
             if (list != null && (n == 0 || n % 20 == 0)) Logs.d(this, "whole page: going up in " + describe(list));
             // (An app that always says it can go further up would keep this going: 80 is plenty for a long page.)
             if (list == null || !canScroll(list, false) || n >= 80) return 0;
@@ -1750,11 +1755,13 @@ public class ReaderService extends AccessibilityService {
             if (n == 0 && jumpToTop(list)) return 3;
             // A page that holds all its text at once (EGW Writings' book view): its first paragraph is asked to show itself,
             // which brings the page to its top in one go.
-            if (n == 0 && showFirst(list)) return 3;
+            // (The page may stop short of its top after the leap, a long chapter in EGW Writings: asked again, twice at most,
+            // rather than scrolled up step by step, which took 10 seconds there.)
+            if ((n == 0 || topJumped && n <= 2) && showFirst(list)) return 3;
             // The page's first paragraph (as the scan found it) is on screen: that is the top, reading can start. On a long page
             // (EGW Writings, 191 paragraphs) each scroll-up took about a second, and after the leap to the top another 20
             // seconds went by scrolling up until the app stopped.
-            if (scanned && firstParagraphShows(list)) return 4; // (after this page's scan: before it, the lines are another page's)
+            if (scanned && (n < 4 || n % 3 == 0) && firstParagraphShows(list)) return 4; // (after this page's scan: before it, the lines are another page's)
             // Every few scroll-ups: the same paragraph in the same place means the page stopped moving (EGW
             // Writings kept saying "scroll up" at the top, and 80 scroll-ups held up reading for seconds).
             if (n % 6 == 0 && root != null) {
@@ -1893,9 +1900,9 @@ public class ReaderService extends AccessibilityService {
             return;
         }
         if (result == 3) {
-            Logs.d(this, "whole page: jumped straight to the top");
+            Logs.d(this, "whole page: jumped straight to the top" + (topJumped ? " (again)" : ""));
             topJumped = true;
-            main.postDelayed(() -> toTop(gen, 1, 0, then), 350);
+            main.postDelayed(() -> toTop(gen, n + 1, 0, then), 350);
             return;
         }
         boolean more = result != 0;
