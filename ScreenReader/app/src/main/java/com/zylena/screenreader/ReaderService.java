@@ -2428,6 +2428,39 @@ public class ReaderService extends AccessibilityService {
             then.run(); // as far as the page goes
             return;
         }
+        // Far away: the app is first asked to show that paragraph itself (EGW Writings holds the whole chapter, off-screen
+        // paragraphs too), which brings it there at once, then a look puts it right. Swiping there a screen at a time took
+        // many seconds on a long chapter. Twice at most; swipes when the app can't.
+        if (far && (jumpGen != g || jumps < 2)) {
+            if (jumpGen != g) {
+                jumpGen = g;
+                jumps = 0;
+            }
+            jumps++;
+            final String want = lines.get(first);
+            final Shot was = sh;
+            ask(() -> {
+                AccessibilityNodeInfo root = getRootInActiveWindow();
+                if (root == null) return false;
+                java.util.Set<String> w = new java.util.HashSet<>();
+                w.add(want);
+                List<AccessibilityNodeInfo> found = ScreenText.find(root, w);
+                if (found.isEmpty()) return false;
+                AccessibilityNodeInfo nd = found.get(0);
+                return !nd.isVisibleToUser() && nd.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.getId());
+            }, ok -> {
+                if (g != showGen) return;
+                if (ok != null && ok) {
+                    Logs.d(this, "showing the whole paragraph: jumped to paragraph " + first);
+                    settleOutline();
+                    main.postDelayed(() -> showStep(g, first, last, along, early, steps + 1, fixes, Integer.MIN_VALUE, then), 150);
+                } else {
+                    jumps = 2; // the app can't: swipe there
+                    place(g, was, first, last, along, early, steps, fixes, lastY, then);
+                }
+            });
+            return;
+        }
         Logs.d(this, "showing the whole paragraph: move " + move + " px" + (far ? " (on the way, " + count + (count == 1 ? " swipe)" : " swipes)")
                 : fixes > 0 ? " (correction " + fixes + ")" : ""));
         // If the next screen can't be measured, assume the swipe moved the page as asked (less the finger's slack).
@@ -2445,6 +2478,9 @@ public class ReaderService extends AccessibilityService {
             main.postDelayed(() -> showStep(g, first, last, along, early, steps + 1, nextFixes, seenY, then), 200);
         });
     }
+
+    /** The paragraph-showing (showGen) the app was asked to jump for, and how many times. */
+    private int jumpGen = -1, jumps;
 
     /** n swipes of move each, one after another (a short pause for the page to stop between them), then done. */
     private void swipes(int g, Shot sh, int move, int n, Runnable done) {
