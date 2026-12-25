@@ -202,6 +202,11 @@ public class ReaderService extends AccessibilityService {
     public void onAccessibilityEvent(AccessibilityEvent e) {
         int type = e.getEventType();
         if (overlay != null) overlay.onEvent(e);
+        // Another app came up (the home screen, say): the notes about the reading hide until the reading app is back.
+        if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && (netNote != null || whoPill != null || awayFromReading)) {
+            main.removeCallbacks(checkAway);
+            main.postDelayed(checkAway, 150);
+        }
         // The page moved or another app or tab came up: move the outline with the text, or hide it.
         if (onScreenMark != null || markFirst >= 0) {
             if (type == AccessibilityEvent.TYPE_VIEW_SCROLLED || type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
@@ -3780,6 +3785,25 @@ public class ReaderService extends AccessibilityService {
 
     private TextView netNote;
 
+    /** The app in front is not the one being read: the internet note and "who is speaking" don't show there. */
+    private boolean awayFromReading;
+    private final Runnable checkAway = this::checkAway;
+
+    private void checkAway() {
+        AccessibilityNodeInfo r = getRootInActiveWindow();
+        if (r == null) return;
+        String p = String.valueOf(r.getPackageName());
+        // (ZYLENA's own cards and the pulled-down notifications leave things as they are.)
+        if (p.equals(getPackageName()) || p.equals("com.android.systemui")) return;
+        boolean away = !pkg.isEmpty() && !p.equals(pkg);
+        if (away == awayFromReading) return;
+        awayFromReading = away;
+        Logs.d(this, away ? "notes hidden: " + p + " is in front" : "notes shown again: back in " + p);
+        int vis = away ? View.GONE : View.VISIBLE;
+        if (netNote != null) netNote.setVisibility(vis);
+        if (whoPill != null) whoPill.setVisibility(vis);
+    }
+
     /**
      * Under the button, while translating has stopped for want of internet: "Please connect to the internet to
      * translate". It goes when a translation works again, or after a while.
@@ -3808,6 +3832,8 @@ public class ReaderService extends AccessibilityService {
             netNote = t;
         }
         netNote.setText("\uD83D\uDCF6 " + why);
+        if (netNote.getParent() == null) checkAway(); // (which app is in front now, before it first shows)
+        netNote.setVisibility(awayFromReading ? View.GONE : View.VISIBLE);
         DisplayMetrics dm = getResources().getDisplayMetrics();
         int size = buttonLp.width;
         boolean right = buttonLp.x + size / 2 > dm.widthPixels / 2;
@@ -4858,6 +4884,8 @@ public class ReaderService extends AccessibilityService {
                 PixelFormat.TRANSLUCENT);
         lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
         lp.y = usableScreen().top + Theme.dp(this, 8);
+        checkAway();
+        t.setVisibility(awayFromReading ? View.GONE : View.VISIBLE);
         try {
             wm.addView(t, lp);
             whoPill = t;
