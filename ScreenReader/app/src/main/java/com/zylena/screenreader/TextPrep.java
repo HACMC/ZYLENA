@@ -159,10 +159,13 @@ final class TextPrep {
      */
     private static final String[][] TAGALOG_SAY = {
             {"Jesu-?Cristo|Hesu-?Kristo|Jesucristo|Hesukristo", "Hesu Kristo"},
-            {"Jesus|Jesús", "Hesus"}, {"Cristo", "Kristo"}, {"Juan", "Huwan"}, {"Jose|José", "Hose"},
-            {"Jerusalem|Jerusalen", "Herusalem"}, {"Jeremias|Jeremías", "Heremias"}, {"Josue|Josué", "Hosue"},
+            {"Jesus|Jesús", "Hesus"}, {"Cristo", "Kristo"}, {"Juan", "Huwan"}, {"Jose|José", "Ho-se"},
+            {"Jerusalem|Jerusalen", "Herusalem"}, {"Jeremias|Jeremías", "Heremias"}, {"Josue|Josué", "Ho-su-e"},
             {"Juda", "Huda"}, {"Judas", "Hudas"}, {"Judea", "Hudea"}, {"Jordan|Jordán", "Hordan"},
-            {"Jehova|Jehová", "Hehoba"}, {"Santiago", "Santiyago"}};
+            {"Jehova|Jehová", "Hehoba"}, {"Santiago", "Santiyago"},
+            // (Two syllables or more, written apart: "Hose" was said as one, like "Jos" (the owner); "Noe" like "no".)
+            {"Noe|Noé", "No-e"}, {"Raquel", "Ra-kel"}, {"Faraon|Faraón", "Pa-ra-on"}, {"Zaqueo", "Sa-ke-o"},
+            {"Ezechias|Ezequias", "E-se-ki-yas"}, {"Moises|Moisés", "Mo-i-ses"}};
     private static final Pattern[] TAGALOG_SAY_P = new Pattern[TAGALOG_SAY.length];
 
     static {
@@ -440,8 +443,8 @@ final class TextPrep {
             s = voiceSay(s); // a word the contraction gave back ("gayo'y" is "gayon ay") is said as it is said anywhere else
         }
         s = learnedSplits(s);
-        s = loneVowels(s);
         if (respellNames) for (int i = 0; i < TAGALOG_SAY.length; i++) s = TAGALOG_SAY_P[i].matcher(s).replaceAll(TAGALOG_SAY[i][1]);
+        s = loneVowels(s); // (after the names: "Mo-i-ses" is "Mo-ih-ses", the lone "i" not said as the English letter)
         if (!respellSyon) return s;
         // A word the user has said how to say is left exactly so.
         java.util.Set<String> mine = new java.util.HashSet<>();

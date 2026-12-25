@@ -444,6 +444,9 @@ public class TextTests {
             String bn = TextPrep.bibleNames("Si Joseph ay pagod. Ang mga kapatid ni Joseph at si Judah; ayon kay Joseph Bates at John Wesley, sabi ni John.");
             check("Bible names left English become Ang Biblia's (Jose, Juda, Juan), but not Joseph Bates or John Wesley", bn.contains("Si Jose ay")
                     && bn.contains("ni Jose at si Juda;") && bn.contains("Joseph Bates") && bn.contains("John Wesley") && bn.contains("ni Juan."), bn);
+            String jo = TextPrep.sayTagalog("Si Jose at si Moises, ni Josue; sabi ni Noe.");
+            check("Jose is said in two syllables (Ho-se, not Hose like 'Jos'); Moises, Josue, Noe too", jo.contains("Si Ho-se at")
+                    && jo.contains("Mo-ih-ses") && jo.contains("Ho-su-eh") && jo.contains("No-eh."), jo);
             String usa = TextPrep.sayTagalog("binigyan siya ni Esau ng karne ng usa. Nasa USA siya.");
             check("'usa' (deer) is said uh-sa, not U.S.A.; the country in capitals stays", usa.contains("karne ng uh-sa.") && usa.contains("USA siya"), usa);
             check("fixes of the owner and the learned 'aa': bulaan, rare 'aa' words split, common ones left", n3.contains("bula-an") && n3.contains("kaaway") && n3.contains("pinagp"), n3);
