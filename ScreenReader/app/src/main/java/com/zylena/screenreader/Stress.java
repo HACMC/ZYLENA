@@ -92,7 +92,16 @@ final class Stress {
             if (vowel(w.charAt(w.length() - 3))) forms.add(w.substring(0, w.length() - 2));
             forms.add(w.substring(0, w.length() - 1));
         }
-        for (String f : forms) if (m.containsKey(f)) return new Found(f, true, digits(m.get(f), vowels(w)));
+        if (m.containsKey(w)) return new Found(w, true, digits(m.get(w), vowels(w)));
+        // "ating" is atin (our), and ati is a word too: every way is given, the one that ends in "n" first.
+        String listed = null, ways = "";
+        for (int i = forms.size() - 1; i > 0; i--) {
+            String d = m.get(forms.get(i));
+            if (d == null) continue;
+            if (listed == null) listed = forms.get(i);
+            for (char c : d.toCharArray()) if (ways.indexOf(c) < 0 && ways.length() < 2) ways += c;
+        }
+        if (listed != null) return new Found(listed, true, digits(ways, vowels(w)));
         // From its root. "bumangong" can be bumangon (bangon, to rise) or bumango (bango, fragrance): both are given when their
         // stress differs, the one that ends in "n" first.
         if (forms.size() > 1) java.util.Collections.reverse(forms);

@@ -443,6 +443,7 @@ public class TextTests {
             check("which syllable is stressed: propesiya, bumangong (from bangon), a word fixed before keeps its fix, unknown words nothing",
                     st.equals("Fixed already: pro-pe-si-ya | Dictionary: lu-MA-kad | Fixed already: bu-ma-ngon-nang | Fixed already: i-la-wang"
                             + " | Dictionary: ma-A-ga | Fixed already: ka-ti |  |  | Fixed already: kondis-yon"), st);
+            check("ating is from atin before ati", Stress.line("ating").startsWith("Dictionary: A-ting"), Stress.line("ating"));
             String si = String.join(" ", TextPrep.sayIdeas("propesiya", true));
             check("Fix a word offers the dictionary's stress first", si.startsWith("pro-pe-si-ya propes\u00EDya propesiiya"), si);
             List<String> tc = new ArrayList<>();
