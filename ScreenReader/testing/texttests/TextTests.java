@@ -454,6 +454,24 @@ public class TextTests {
             String ac = TextPrep.say("Ang propesiya ay totoo.", TextPrep.FIL);
             TextPrep.userSay = wasSay;
             check("a fix with an accent mark reaches the voice as written", ac.contains("Ang propes\u00EDya ay"), ac);
+            // The Tagalog AI voice (a trial, off by default) is given sounds, not spellings.
+            String fs = FilSound.of(TextPrep.say("At bumangong maaga si Moises, at nagtayo ng dambana. Ang mga ilawang ito?", TextPrep.FIL));
+            check("AI voice: sounds, with ng and mga right and the respellings taken back", fs.equals("\u02C8at bum\u02C8a\u014Bo\u014B ma\u02C8a\u0261a s\u02C8i mois\u02C8\u025Bs\u00A4 \u02C8at na\u0261taj\u02C8o n\u02C8a\u014B damb\u02C8ana\u00B6 "
+                    + "\u02C8a\u014B ma\u014B\u02C8a ilaw\u02C8a\u014B it\u02C8o\u00A7"), fs);
+            String fl = FilSound.of(TextPrep.say("Ang leksyon, ang propesiya at ang kondisyon", TextPrep.FIL)) + " | " + FilSound.word("prop\u00E9siya") + " | " + FilSound.of("...");
+            check("AI voice: the stress from the dictionary, or where the user typed an accent; always ends with a mark",
+                    fl.equals("\u02C8a\u014B l\u025Bk\u0283\u02C8on\u00A4 \u02C8a\u014B prop\u025Bs\u02C8ija \u02C8at \u02C8a\u014B kondi\u0283\u02C8on\u00B6 | prop\u02C8\u025Bsija | "), fl);
+            check("AI voice: figures and English are left to the phone's voice", FilSound.readable("Ang Diyos ay pag-ibig.") && !FilSound.readable("Juan 3:16")
+                    && !FilSound.readable("the love of God") && !FilSound.readable("noong eighteen forty-four") && !FilSound.readable("..."), "");
+            List<String> ph = FilSound.phrases("Nang pasimula ay nilikha ng Diyos ang langit at ang lupa. Ang kalikasan at ang Banal na Kasulatan ay kapuwa nagpapatotoo sa pag-ibig ng Diyos, at ito ay totoo!");
+            boolean shortOnes = ph.size() >= 4;
+            for (String x : ph) shortOnes &= x.length() <= 75 && !x.endsWith(" \u02C8a\u014B") && !x.endsWith(" s\u02C8a") && x.length() > 6;
+            check("AI voice: said in short phrases (it hurries through long ones), none ending in a little word, no word lost", shortOnes
+                    && String.join(" ", ph).equals(FilSound.of("Nang pasimula ay nilikha ng Diyos ang langit at ang lupa. Ang kalikasan at ang Banal na Kasulatan ay kapuwa nagpapatotoo sa pag-ibig ng Diyos, at ito ay totoo!")), ph.toString());
+            String signs = FilSound.tokens(), odd = "";
+            for (String l : new String[]{"Si Jehova, si Cristo at si Zacarias; \u201CHuwag kang matakot!\u201D Quezon, Pe\u00F1a, xerox, W \u2014 ok", "\u00C1no ba 'yan? Pag-ibig, tsinelas, Chris, Joseph"})
+                for (char ch : FilSound.of(l).toCharArray()) if (!signs.contains("\n" + ch + " ")) odd += ch;
+            check("AI voice: only signs the voice knows", odd.isEmpty(), odd);
             String n1 = TextPrep.say("Sa gayo\u2019y kinuha ang Panginoo\u2019y ang bayan, at ang baya\u2019y nagpuri.", TextPrep.FIL);
             check("contraction: the n comes back (gayo'y, Panginoo'y, bayan'y)", n1.contains("ga-yon ay") && n1.contains("Panginoon ay") && n1.contains("bayan ay") && !n1.contains("gayo ay"), n1);
             String n2 = TextPrep.say("Siya\u2019y umalis, at ako\u2019y sumunod; ito\u2019y totoo.", TextPrep.FIL);

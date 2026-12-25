@@ -519,7 +519,7 @@ public class MainActivity extends Activity {
         LinearLayout reading = tabPage("Reading", "What is read, what is left out, how words are said, and how it goes on to the next page.");
         for (String n : new String[]{"How it reads", "Next page", "Open & read", "Leave out", "Pronunciation", "How words are said"}) put(reading, sec, n);
         LinearLayout voices = tabPage("Voices", "The voices that read, how fast and how high, and the pauses between sentences and paragraphs.");
-        for (String n : new String[]{"Voices", "Speed and pitch", "Volume", "Pauses", "Tone", "Voice app"}) put(voices, sec, n);
+        for (String n : new String[]{"Voices", "Tagalog AI voice (test)", "Speed and pitch", "Volume", "Pauses", "Tone", "Voice app"}) put(voices, sec, n);
         for (View b : voiceButtons) voices.addView(b, Theme.spaced(this, b == voiceButtons.get(0) ? 20 : 8));
         LinearLayout stories = tabPage("Stories & Bible", "A voice for each character, laughs and sound effects in stories, "
                 + "and the voices of God, Jesus and Satan when the Bible is read.");
@@ -754,6 +754,39 @@ public class MainActivity extends Activity {
         Ui.add(kg, kokoroRemoveRow.view);
         col.addView(kg);
         showKokoro();
+
+        // A Tagalog AI voice on the phone: a trial, off until it is switched on.
+        col.addView(Ui.section(this, "Tagalog AI voice (test)"));
+        LinearLayout fg = Ui.group(this);
+        filAiRow = Ui.toggle(this, R.drawable.ic_person, "Read Tagalog with the AI voice", "", on -> {
+            if (on && !FilVoice.installed(this)) {
+                filAiRow.sw.setChecked(false);
+                askFilVoice();
+                return;
+            }
+            if (on) FilVoice.again();
+            Prefs.setFlag(this, "fil_ai_on", on);
+            if (on) FilVoice.warmUp(this);
+            Logs.d(this, "Tagalog AI voice " + (on ? "on" : "off"));
+            showFilVoice();
+        });
+        Ui.add(fg, filAiRow.view);
+        filAiHear = Ui.nav(this, R.drawable.ic_translate, "Hear a sample", "Works while it is off too", this::hearFilVoice);
+        Ui.add(fg, filAiHear.view);
+        filAiRemove = Ui.nav(this, R.drawable.ic_frame, "Remove the AI voice", "Frees 64 MB. The usual Tagalog voice reads.", () ->
+                new AlertDialog.Builder(this)
+                        .setTitle("Remove the Tagalog AI voice?")
+                        .setMessage("The usual Tagalog voice reads. You can download this one again later.")
+                        .setPositiveButton("Remove", (d, w) -> {
+                            FilVoice.remove(this);
+                            Logs.d(this, "Tagalog AI voice removed");
+                            main.postDelayed(this::showFilVoice, 500);
+                        })
+                        .setNegativeButton("Cancel", null)
+                        .show());
+        Ui.add(fg, filAiRemove.view);
+        col.addView(fg);
+        showFilVoice();
 
         col.addView(Ui.section(this, "Speed and pitch"));
         LinearLayout s = Ui.group(this);
@@ -1009,6 +1042,64 @@ public class MainActivity extends Activity {
         kokoroTellerRow.view.setVisibility(have ? View.VISIBLE : View.GONE);
         kokoroRemoveRow.view.setVisibility(have && !Kokoro.downloading() ? View.VISIBLE : View.GONE);
         kokoroTellerRow.setValue(Kokoro.LABELS[Kokoro.teller(this)].replaceAll(" \\(.*", ""));
+    }
+
+    private Ui.Row filAiRow, filAiHear, filAiRemove;
+    private String filAiStatus = "";
+
+    private void showFilVoice() {
+        if (filAiRow == null) return;
+        boolean have = FilVoice.installed(this);
+        filAiRow.sw.setChecked(FilVoice.on(this));
+        filAiRow.setSub(FilVoice.downloading() ? filAiStatus
+                : !have ? "A trial: a Tagalog voice made on the phone, no internet while reading. Tap to download it once (64 MB, Wi-Fi is best)."
+                : FilVoice.broken ? "It could not start on this phone (" + FilVoice.brokenWhy + "): the usual Tagalog voice reads."
+                : FilVoice.on(this) ? "On: it reads Tagalog. The Bible voice, characters, English and lines with numbers keep their usual voices."
+                : "Off: the usual Tagalog voice reads.");
+        filAiHear.view.setVisibility(have ? View.VISIBLE : View.GONE);
+        filAiRemove.view.setVisibility(have && !FilVoice.downloading() ? View.VISIBLE : View.GONE);
+    }
+
+    private void askFilVoice() {
+        if (FilVoice.downloading()) return;
+        new AlertDialog.Builder(this)
+                .setTitle("Download the Tagalog AI voice?")
+                .setMessage("64 MB, once. Wi-Fi is best. It stays off until you switch it on.\n\nVoice by Ihor Shevchuk, trained on recordings shared by Ridhesh Bhati. "
+                        + "For non-commercial use (CC BY-NC-SA 4.0).")
+                .setPositiveButton("Download", (d, w) -> {
+                    filAiStatus = "Starting the download\u2026";
+                    FilVoice.download(this, (what, part, over, ok) -> {
+                        filAiStatus = what;
+                        if (over) android.widget.Toast.makeText(this, what, android.widget.Toast.LENGTH_LONG).show();
+                        showFilVoice();
+                    });
+                    showFilVoice();
+                })
+                .setNegativeButton("Not now", null)
+                .show();
+    }
+
+    private void hearFilVoice() {
+        java.io.File f = new java.io.File(getCacheDir(), "fil-voice-sample.wav");
+        FilVoice.record(this, "Nang pasimula ay nilikha ng Diyos ang langit at ang lupa. Bumangong maaga si Moises, at nagtayo ng isang dambana sa paanan ng bundok.",
+                Prefs.rate(this) * Prefs.rateFil(this), f, (ok, why, sr) -> {
+            if (isFinishing()) return;
+            showFilVoice();
+            if (ok) playSample(f);
+            else android.widget.Toast.makeText(this, why, android.widget.Toast.LENGTH_LONG).show();
+        });
+    }
+
+    private void playSample(java.io.File f) {
+        try {
+            if (kokoroPlayer != null) kokoroPlayer.release();
+            kokoroPlayer = new android.media.MediaPlayer();
+            kokoroPlayer.setDataSource(f.getPath());
+            kokoroPlayer.prepare();
+            kokoroPlayer.start();
+        } catch (Exception e) {
+            android.widget.Toast.makeText(this, "Could not play the sample", android.widget.Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void askKokoroDownload() {
