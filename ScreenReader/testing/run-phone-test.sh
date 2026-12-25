@@ -282,7 +282,9 @@ that_was_wrong() {
   if ! grep -q "fault marked: that was wrong" "$OUT/wrong.txt" \
       && ! adb shell "run-as $Z cat files/faults.txt" 2>/dev/null | grep -q "YOU MARKED: that was wrong"; then
     echo "that was wrong: FAIL (no fault was saved; tapped $WR)"
-    grep -E "shortcuts|shortcut:|fan wrong|button" "$OUT/wrong.txt" | tail -12 | sed 's/^/  /'
+    grep -E "shortcuts|shortcut:|fan |button" "$OUT/wrong.txt" | tail -12 | sed 's/^/  /'
+    echo "  ZYLENA's last lines:"; tail -25 "$OUT/wrong.txt" | sed 's/^/    /'
+    echo "  windows on top:"; adb shell dumpsys window windows 2>/dev/null | grep -E "Window #|mFrame=|touchable" | head -24 | sed 's/^/    /'
     return 1
   fi
   echo "that was wrong: PASS"

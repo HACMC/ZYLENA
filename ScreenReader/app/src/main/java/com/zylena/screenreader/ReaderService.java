@@ -4683,7 +4683,15 @@ public class ReaderService extends AccessibilityService {
         items.addAll(0, top);
         android.widget.FrameLayout f = new android.widget.FrameLayout(this);
         f.setBackgroundColor(0x33000000);
-        f.setOnClickListener(v -> hideFan());
+        f.setOnClickListener(v -> {
+            Logs.d(this, "shortcuts closed (tapped beside them)");
+            hideFan();
+        });
+        // (For the phone test: where a touch landed, to tell a missed row from a lost touch.)
+        if (Prefs.testMode(this)) f.setOnTouchListener((v, ev) -> {
+            if (ev.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) Logs.t(this, "fan touched at " + (int) ev.getRawX() + "," + (int) ev.getRawY());
+            return false;
+        });
         // A short column of labelled rows beside the button (no overlapping circles): small, with text that is easy to read.
         // The size and the opacity are set in Controls; the words stay solid whatever the opacity.
         final float scale = Math.max(0.6f, Math.min(1.4f, Prefs.fanScale(this)));
