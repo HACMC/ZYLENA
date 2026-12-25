@@ -438,7 +438,7 @@ public class TextTests {
             check("contraction: siya'y / ako'y / ito'y keep their ending", n2.contains("Siya ay") && n2.contains("ako ay") && n2.contains("ito ay"), n2);
             String n3 = TextPrep.say("Ang mga bulaan at ang kaaway ay lumapit, at pinagpaalamaan niya sila; magaaral sila ng bulaang aral.", TextPrep.FIL);
             String lv = TextPrep.sayTagalog("Umahon at aahon sila. Ang titik A at ang a. O Panginoon, piliin ang E o ang i; Kabanata I, noong A.D. 31, U-una siya, ito'y aso.");
-            check("a vowel alone is said the Tagalog way (Ah, eh, Oh, ah-ahon), not inside A.D., Kabanata I or a word", lv.contains("titik Ah ") && lv.contains("ah-ahon") && lv.contains("Umahon")
+            check("a vowel alone is said the Tagalog way (Ah, eh, Oh; aahon built in as ah-ah-hoon), not inside A.D., Kabanata I or a word", lv.contains("titik Ah ") && lv.contains("ah-ah-hoon") && lv.contains("Umahon")
                     && lv.contains("ang ah.") && lv.contains("Oh Panginoon") && lv.contains("ang Eh o ang ih;") && lv.contains("Kabanata I,")
                     && lv.contains("A.D.") && lv.contains("Uh-una") && lv.contains("aso."), lv);
             String bn = TextPrep.bibleNames("Si Joseph ay pagod. Ang mga kapatid ni Joseph at si Judah; ayon kay Joseph Bates at John Wesley, sabi ni John.");
@@ -455,6 +455,9 @@ public class TextTests {
             TextPrep.userSay = was;
             check("a word the user spelled is said as typed (i-la-wang, not ih-la-wang); other lone vowels still get the h",
                     il.contains("isang i-la-wang nagliliwanag") && il.contains("titik ih."), il);
+            String bi = TextPrep.sayTagalog("Si Jesukristo ay sumasaatin sa santinakpan; hindi nakatarok ang pagtubos, gaya ng isang ilawang.");
+            check("the owner's pronunciations built in for everyone", bi.contains("Hesucristo") && bi.contains("su-masa-atin") && bi.contains("san-ti-nak-pan")
+                    && bi.contains("naka-tarok") && bi.contains("pag-tu-bos") && bi.contains("isang i-la-wang."), bi);
             String ci = TextPrep.sayTagalog("Dinala ni Cain ang handog; si Isaac ay nasa Bethel.") + " | " + TextPrep.bibleNames("ni Seth at Methuselah");
             check("Cain, Isaac and Bethel said the Tagalog way; Seth and Methuselah become Set and Matusalem", ci.contains("ni Ka-in ang")
                     && ci.contains("Ih-sa-ak") && ci.contains("Bet-el") && ci.contains("ni Set at Matusalem"), ci);

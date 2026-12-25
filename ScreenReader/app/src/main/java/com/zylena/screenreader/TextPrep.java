@@ -299,7 +299,10 @@ final class TextPrep {
             {"magpalaanakin", "mag-pa-la-ana-kin"}, {"kinapal", "kina-pal"}, {"supilin", "su-pil-lin"}, {"propesiya", "pro-pe-si-ya"},
             {"ganapin", "ga-na-pin"}, {"mangawala", "ma-nga-wala"}, {"katisuran", "ka-ti-suran"},
             // Heard wrong with "Sounds wrong" (Dec 2026): a misprint in The Desire of Ages' Tagalog, and the Spanish "Verbo".
-            {"himppawid", "himpapawid"}, {"Verbo", "Berbo"}, {"patotoo", "pa-to-to-o"}};
+            {"himppawid", "himpapawid"}, {"Verbo", "Berbo"}, {"patotoo", "pa-to-to-o"},
+            // The owner's My pronunciations (Dec 2026), built in for everyone.
+            {"Jesukristo", "Hesucristo"}, {"sumasaatin", "su-masa-atin"}, {"santinakpan", "san-ti-nak-pan"}, {"nakatarok", "naka-tarok"},
+            {"pagtubos", "pag-tu-bos"}, {"aahon", "ah-ah-hoon"}, {"ilawang", "i-la-wang"}};
     private static final Pattern[] VOICE_SAY_P = new Pattern[VOICE_SAY.length];
 
     static {
@@ -399,10 +402,11 @@ final class TextPrep {
         java.util.regex.Matcher m = LONE_VOWEL.matcher(s);
         if (!m.find()) return s;
         StringBuffer sb = new StringBuffer();
-        // A word spelled by the user ("ilawang = i-la-wang") is said exactly as they typed it: the "h" made it "ih-la-wang",
+        // A word spelled by the user ("ilawang = i-la-wang"), or built in, is said exactly as it is written: the "h" made it "ih-la-wang",
         // which the Bible voice said differently from the storyteller.
         java.util.Set<String> typed = new java.util.HashSet<>();
         for (String[] p : userSay) typed.add(p[1].toLowerCase(Locale.ROOT));
+        for (String[] p : VOICE_SAY) typed.add(p[1].toLowerCase(Locale.ROOT)); // (the built-in ones too, written as they are to be said)
         do {
             if (!typed.isEmpty()) {
                 int a = m.start(), z = m.end();
