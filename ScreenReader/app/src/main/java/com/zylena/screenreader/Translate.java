@@ -86,7 +86,7 @@ final class Translate {
     private static final String[][] UNSAY = {
             {"Hesu Kristo", "Jesus Christ"}, {"Hesus", "Jesus"}, {"Kristo", "Christ"}, {"Huwan", "John"}, {"Ho-seh", "Joseph"}, {"Ho-se", "Joseph"}, {"Hose", "Joseph"},
             {"Herusalem", "Jerusalem"}, {"Heremias", "Jeremiah"}, {"Ho-su-e", "Joshua"}, {"Hosue", "Joshua"}, {"Hudas", "Judas"}, {"Hudea", "Judea"},
-            {"Huda", "Judah"}, {"Hordan", "Jordan"}, {"Hehoba", "Jehovah"}};
+            {"Huda", "Judah"}, {"Hordan", "Jordan"}, {"Hehoba", "Jehovah"}, {"Ka-in", "Cain"}, {"I-sa-ak", "Isaac"}, {"Ih-sa-ak", "Isaac"}, {"Bet-el", "Bethel"}};
 
     private static String original(String text, String fromLang) {
         if (TextPrep.FIL.equals(fromLang)) {

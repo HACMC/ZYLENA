@@ -447,6 +447,9 @@ public class TextTests {
             String jo = TextPrep.sayTagalog("Si Jose at si Moises, ni Josue; sabi ni Noe.");
             check("Jose is said in two syllables with its e (Ho-seh, not Hose said 'Hos'); Moises, Josue, Noe too", jo.contains("Si Ho-seh at")
                     && jo.contains("Mo-ih-ses") && jo.contains("Ho-su-eh") && jo.contains("No-eh."), jo);
+            String ci = TextPrep.sayTagalog("Dinala ni Cain ang handog; si Isaac ay nasa Bethel.") + " | " + TextPrep.bibleNames("ni Seth at Methuselah");
+            check("Cain, Isaac and Bethel said the Tagalog way; Seth and Methuselah become Set and Matusalem", ci.contains("ni Ka-in ang")
+                    && ci.contains("Ih-sa-ak") && ci.contains("Bet-el") && ci.contains("ni Set at Matusalem"), ci);
             String usa = TextPrep.sayTagalog("binigyan siya ni Esau ng karne ng usa. Nasa USA siya.");
             check("'usa' (deer) is said uh-sa, not U.S.A.; the country in capitals stays", usa.contains("karne ng uh-sa.") && usa.contains("USA siya"), usa);
             check("fixes of the owner and the learned 'aa': bulaan, rare 'aa' words split, common ones left", n3.contains("bula-an") && n3.contains("kaaway") && n3.contains("pinagp"), n3);

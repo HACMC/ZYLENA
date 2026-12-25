@@ -166,7 +166,9 @@ final class TextPrep {
             // (Written apart, a last "e" with an "h": "Hose" and "Ho-se" were said "Hos", the "e" dropped as in English (the owner).)
             {"Noe|Noé", "No-e"}, {"Raquel", "Ra-kel"}, {"Faraon|Faraón", "Pa-ra-on"}, {"Zaqueo", "Sa-ke-o"},
             {"Ezechias|Ezequias", "E-se-ki-yas"}, {"Moises|Moisés", "Mo-i-ses"},
-            {"Felipe", "Pe-li-peh"}, {"Bernabe", "Ber-na-beh"}};
+            {"Felipe", "Pe-li-peh"}, {"Bernabe", "Ber-na-beh"},
+            // (Said the English way by the voice: "Kein", "Aysak", "Beth-el".)
+            {"Cain", "Ka-in"}, {"Isaac", "I-sa-ak"}, {"Bethel", "Bet-el"}, {"Matusalem", "Ma-tu-sa-lem"}};
     private static final Pattern[] TAGALOG_SAY_P = new Pattern[TAGALOG_SAY.length];
 
     static {
@@ -420,7 +422,8 @@ final class TextPrep {
             {"Timothy", "Timoteo"}, {"Barnabas", "Bernabe"}, {"Cornelius", "Cornelio"}, {"Nicodemus", "Nicodemo"},
             {"Zacchaeus", "Zaqueo"}, {"Herod", "Herodes"}, {"Pilate", "Pilato"}, {"Pharaoh", "Faraon"}, {"Egypt", "Egipto"},
             {"Nebuchadnezzar", "Nabucodonosor"}, {"Gideon", "Gedeon"}, {"Naomi", "Noemi"}, {"Galilee", "Galilea"},
-            {"John", "Juan"}, {"Satan", "Satanas"}};
+            {"John", "Juan"}, {"Satan", "Satanas"}, {"Seth", "Set"}, {"Methuselah", "Matusalem"},
+            {"Rebecca", "Rebeca"}};
     private static final Pattern[] BIBLE_NAMES_P = new Pattern[BIBLE_NAMES.length];
 
     static {
