@@ -445,8 +445,8 @@ public class TextTests {
             check("Bible names left English become Ang Biblia's (Jose, Juda, Juan), but not Joseph Bates or John Wesley", bn.contains("Si Jose ay")
                     && bn.contains("ni Jose at si Juda;") && bn.contains("Joseph Bates") && bn.contains("John Wesley") && bn.contains("ni Juan."), bn);
             String jo = TextPrep.sayTagalog("Si Jose at si Moises, ni Josue; sabi ni Noe.");
-            check("Jose is said in two syllables with its e (Ho-seh, not Hose said 'Hos'); Moises as Mo-ises (the owner: Mo-ih-ses sounded wrong), Josue, Noe too", jo.contains("Si Ho-seh at")
-                    && jo.contains("Mo-ises") && jo.contains("Ho-su-eh") && jo.contains("No-eh."), jo);
+            check("Jose is said in two syllables with its e (Ho-seh, not Hose said 'Hos'); Moises and Noe left as written (the owner: plain Moises is good)",
+                    jo.contains("Si Ho-seh at") && jo.contains("si Moises,") && jo.contains("Hosue") && jo.contains("Noe."), jo);
             List<String[]> was = TextPrep.userSay;
             List<String[]> mine = new ArrayList<>();
             mine.add(new String[]{"ilawang", "i-la-wang"});
@@ -459,8 +459,15 @@ public class TextTests {
             check("the owner's pronunciations built in for everyone", bi.contains("Hesucristo") && bi.contains("su-masa-atin") && bi.contains("san-ti-nak-pan")
                     && bi.contains("naka-tarok") && bi.contains("pag-tu-bos") && bi.contains("isang i-la-wang."), bi);
             String ci = TextPrep.sayTagalog("Dinala ni Cain ang handog; si Isaac ay nasa Bethel.") + " | " + TextPrep.bibleNames("ni Seth at Methuselah");
-            check("Cain, Isaac and Bethel said the Tagalog way; Seth and Methuselah become Set and Matusalem", ci.contains("ni Ka-in ang")
-                    && ci.contains("Ih-sa-ak") && ci.contains("Bet-el") && ci.contains("ni Set at Matusalem"), ci);
+            check("Cain, Isaac and Bethel left as written; Seth and Methuselah become Set and Matusalem", ci.contains("ni Cain ang")
+                    && ci.contains("si Isaac ay") && ci.contains("Bethel.") && ci.contains("ni Set at Matusalem"), ci);
+            List<String[]> was2 = TextPrep.userSay;
+            List<String[]> mine2 = new ArrayList<>();
+            mine2.add(new String[]{"Jose", "Jose"});
+            TextPrep.userSay = mine2;
+            String jm = TextPrep.sayTagalog(TextPrep.userFix("Si Jose ay narito."));
+            TextPrep.userSay = was2;
+            check("a name in My pronunciations as it is written (Jose = Jose) is not respelled", jm.contains("Si Jose ay"), jm);
             String usa = TextPrep.sayTagalog("binigyan siya ni Esau ng karne ng usa. Nasa USA siya.");
             check("'usa' (deer) is said uh-sa, not U.S.A.; the country in capitals stays", usa.contains("karne ng uh-sa.") && usa.contains("USA siya"), usa);
             check("fixes of the owner and the learned 'aa': bulaan, rare 'aa' words split, common ones left", n3.contains("bula-an") && n3.contains("kaaway") && n3.contains("pinagp"), n3);

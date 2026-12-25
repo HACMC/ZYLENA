@@ -160,15 +160,12 @@ final class TextPrep {
     private static final String[][] TAGALOG_SAY = {
             {"Jesu-?Cristo|Hesu-?Kristo|Jesucristo|Hesukristo", "Hesu Kristo"},
             {"Jesus|Jesús", "Hesus"}, {"Cristo", "Kristo"}, {"Juan", "Huwan"}, {"Jose|José", "Ho-seh"},
-            {"Jerusalem|Jerusalen", "Herusalem"}, {"Jeremias|Jeremías", "Heremias"}, {"Josue|Josué", "Ho-su-e"},
+            {"Jerusalem|Jerusalen", "Herusalem"}, {"Jeremias|Jeremías", "Heremias"}, {"Josue|Josué", "Hosue"},
             {"Juda", "Huda"}, {"Judas", "Hudas"}, {"Judea", "Hudea"}, {"Jordan|Jordán", "Hordan"},
-            {"Jehova|Jehová", "Hehoba"}, {"Santiago", "Santiyago"},
-            // (Written apart, a last "e" with an "h": "Hose" and "Ho-se" were said "Hos", the "e" dropped as in English (the owner).)
-            {"Noe|Noé", "No-e"}, {"Raquel", "Ra-kel"}, {"Faraon|Faraón", "Pa-ra-on"}, {"Zaqueo", "Sa-ke-o"},
-            {"Ezechias|Ezequias", "E-se-ki-yas"}, {"Moises|Moisés", "Mo-ises"},
-            {"Felipe", "Pe-li-peh"}, {"Bernabe", "Ber-na-beh"},
-            // (Said the English way by the voice: "Kein", "Aysak", "Beth-el".)
-            {"Cain", "Ka-in"}, {"Isaac", "I-sa-ak"}, {"Bethel", "Bet-el"}, {"Matusalem", "Ma-tu-sa-lem"}};
+            {"Jehova|Jehová", "Hehoba"}, {"Santiago", "Santiyago"}};
+    // (Jose written apart with an "h" on its last "e": "Hose" and "Ho-se" were said "Hos" (the owner). Other names are left
+    // as they are written: the voice says most of them well, and a respelling made Moises sound wrong (the owner: "don't
+    // change a name that is already good"). A name it says badly is fixed in My pronunciations.)
     private static final Pattern[] TAGALOG_SAY_P = new Pattern[TAGALOG_SAY.length];
 
     static {
@@ -467,7 +464,12 @@ final class TextPrep {
             s = voiceSay(s); // a word the contraction gave back ("gayo'y" is "gayon ay") is said as it is said anywhere else
         }
         s = learnedSplits(s);
-        if (respellNames) for (int i = 0; i < TAGALOG_SAY.length; i++) s = TAGALOG_SAY_P[i].matcher(s).replaceAll(TAGALOG_SAY[i][1]);
+        if (respellNames) for (int i = 0; i < TAGALOG_SAY.length; i++) {
+            // A name in My pronunciations is said the user's way, even "Moises = Moises" (as it is written): no respelling.
+            boolean mine = false;
+            for (String[] p : userSay) mine |= TAGALOG_SAY_P[i].matcher(p[0]).matches() || TAGALOG_SAY_P[i].matcher(p[1]).matches();
+            if (!mine) s = TAGALOG_SAY_P[i].matcher(s).replaceAll(TAGALOG_SAY[i][1]);
+        }
         s = loneVowels(s); // (after the names: a lone vowel in them gets its "h", not said as the English letter)
         if (!respellSyon) return s;
         // A word the user has said how to say is left exactly so.
