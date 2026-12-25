@@ -441,6 +441,9 @@ public class TextTests {
             check("a vowel alone is said the Tagalog way (Ah, eh, Oh, ah-ahon), not inside A.D., Kabanata I or a word", lv.contains("titik Ah ") && lv.contains("ah-ahon") && lv.contains("Umahon")
                     && lv.contains("ang ah.") && lv.contains("Oh Panginoon") && lv.contains("ang Eh oh ang ih;") && lv.contains("Kabanata I,")
                     && lv.contains("A.D.") && lv.contains("Uh-una") && lv.contains("aso."), lv);
+            String bn = TextPrep.bibleNames("Si Joseph ay pagod. Ang mga kapatid ni Joseph at si Judah; ayon kay Joseph Bates at John Wesley, sabi ni John.");
+            check("Bible names left English become Ang Biblia's (Jose, Juda, Juan), but not Joseph Bates or John Wesley", bn.contains("Si Jose ay")
+                    && bn.contains("ni Jose at si Juda;") && bn.contains("Joseph Bates") && bn.contains("John Wesley") && bn.contains("ni Juan."), bn);
             String usa = TextPrep.sayTagalog("binigyan siya ni Esau ng karne ng usa. Nasa USA siya.");
             check("'usa' (deer) is said uh-sa, not U.S.A.; the country in capitals stays", usa.contains("karne ng uh-sa.") && usa.contains("USA siya"), usa);
             check("fixes of the owner and the learned 'aa': bulaan, rare 'aa' words split, common ones left", n3.contains("bula-an") && n3.contains("kaaway") && n3.contains("pinagp"), n3);

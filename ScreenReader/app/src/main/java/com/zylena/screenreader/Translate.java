@@ -170,7 +170,9 @@ final class Translate {
             onTheWay.put(saveAs0, new Waiting());
         }
         final Done out = got0 -> {
-            final String got = TextPrep.noDoubles(got0); // ("kaligayahan at kaligayahan" for "happiness and bliss")
+            String g0 = TextPrep.noDoubles(got0); // ("kaligayahan at kaligayahan" for "happiness and bliss")
+            if (g0 != null && !TextPrep.FIL.equals(fromLang)) g0 = TextPrep.bibleNames(g0);
+            final String got = g0;
             Waiting w;
             synchronized (saved) {
                 if (got != null && !got.isEmpty()) saved.put(saveAs0, got);

@@ -400,6 +400,39 @@ final class TextPrep {
         return sb.toString();
     }
 
+    /**
+     * Bible names left in English by the translator ("Si Joseph" in one paragraph, "Si Jose" in the next): always the name as Ang
+     * Biblia has it, the name the verses read from it say and the one heard in church; the Tagalog voice also says these well.
+     * Not when a surname follows ("Joseph Bates", "John Wesley"): another person.
+     */
+    private static final String[][] BIBLE_NAMES = {
+            {"Joseph", "Jose"}, {"Judah", "Juda"}, {"Reuben", "Ruben"}, {"Zebulun", "Zabulon"}, {"Asher", "Aser"}, {"Naphtali", "Nephtali"},
+            {"Moses", "Moises"}, {"Joshua", "Josue"}, {"Noah", "Noe"}, {"Eve", "Eva"}, {"Sarah", "Sara"}, {"Rebekah", "Rebeca"},
+            {"Rachel", "Raquel"}, {"Leah", "Lea"}, {"Ishmael", "Ismael"}, {"Hagar", "Agar"}, {"Enoch", "Enoc"}, {"Elijah", "Elias"},
+            {"Elisha", "Eliseo"}, {"Isaiah", "Isaias"}, {"Jeremiah", "Jeremias"}, {"Solomon", "Salomon"}, {"Hezekiah", "Ezechias"},
+            {"Jonah", "Jonas"}, {"Zechariah", "Zacarias"}, {"Zacharias", "Zacarias"}, {"Mary", "Maria"}, {"Martha", "Marta"},
+            {"Lazarus", "Lazaro"}, {"Peter", "Pedro"}, {"Paul", "Pablo"}, {"Andrew", "Andres"}, {"Philip", "Felipe"},
+            {"Thomas", "Tomas"}, {"Matthew", "Mateo"}, {"Mark", "Marcos"}, {"Luke", "Lucas"}, {"Stephen", "Esteban"},
+            {"Timothy", "Timoteo"}, {"Barnabas", "Bernabe"}, {"Cornelius", "Cornelio"}, {"Nicodemus", "Nicodemo"},
+            {"Zacchaeus", "Zaqueo"}, {"Herod", "Herodes"}, {"Pilate", "Pilato"}, {"Pharaoh", "Faraon"}, {"Egypt", "Egipto"},
+            {"Nebuchadnezzar", "Nabucodonosor"}, {"Gideon", "Gedeon"}, {"Naomi", "Noemi"}, {"Galilee", "Galilea"},
+            {"John", "Juan"}, {"Satan", "Satanas"}};
+    private static final Pattern[] BIBLE_NAMES_P = new Pattern[BIBLE_NAMES.length];
+
+    static {
+        for (int i = 0; i < BIBLE_NAMES.length; i++) {
+            BIBLE_NAMES_P[i] = Pattern.compile("(?<![\\p{L}'\u2019-])" + BIBLE_NAMES[i][0]
+                    + "(?=(?:['\u2019]s)?(?![\\p{L}'\u2019-]))(?!\\s+\\p{Lu}\\p{Ll})");
+        }
+    }
+
+    static String bibleNames(String s) {
+        for (int i = 0; i < BIBLE_NAMES.length; i++) {
+            if (s.contains(BIBLE_NAMES[i][0])) s = BIBLE_NAMES_P[i].matcher(s).replaceAll(BIBLE_NAMES[i][1]);
+        }
+        return s;
+    }
+
     static String sayTagalog(String s) {
         s = voiceSay(s);
         if (modernSpelling) {
