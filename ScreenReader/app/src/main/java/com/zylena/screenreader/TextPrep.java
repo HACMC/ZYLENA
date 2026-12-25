@@ -165,7 +165,7 @@ final class TextPrep {
             {"Jehova|Jehová", "Hehoba"}, {"Santiago", "Santiyago"},
             // (Written apart, a last "e" with an "h": "Hose" and "Ho-se" were said "Hos", the "e" dropped as in English (the owner).)
             {"Noe|Noé", "No-e"}, {"Raquel", "Ra-kel"}, {"Faraon|Faraón", "Pa-ra-on"}, {"Zaqueo", "Sa-ke-o"},
-            {"Ezechias|Ezequias", "E-se-ki-yas"}, {"Moises|Moisés", "Mo-i-ses"},
+            {"Ezechias|Ezequias", "E-se-ki-yas"}, {"Moises|Moisés", "Mo-ises"},
             {"Felipe", "Pe-li-peh"}, {"Bernabe", "Ber-na-beh"},
             // (Said the English way by the voice: "Kein", "Aysak", "Beth-el".)
             {"Cain", "Ka-in"}, {"Isaac", "I-sa-ak"}, {"Bethel", "Bet-el"}, {"Matusalem", "Ma-tu-sa-lem"}};
@@ -451,7 +451,7 @@ final class TextPrep {
         }
         s = learnedSplits(s);
         if (respellNames) for (int i = 0; i < TAGALOG_SAY.length; i++) s = TAGALOG_SAY_P[i].matcher(s).replaceAll(TAGALOG_SAY[i][1]);
-        s = loneVowels(s); // (after the names: "Mo-i-ses" is "Mo-ih-ses", the lone "i" not said as the English letter)
+        s = loneVowels(s); // (after the names: a lone vowel in them gets its "h", not said as the English letter)
         if (!respellSyon) return s;
         // A word the user has said how to say is left exactly so.
         java.util.Set<String> mine = new java.util.HashSet<>();

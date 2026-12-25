@@ -445,8 +445,8 @@ public class TextTests {
             check("Bible names left English become Ang Biblia's (Jose, Juda, Juan), but not Joseph Bates or John Wesley", bn.contains("Si Jose ay")
                     && bn.contains("ni Jose at si Juda;") && bn.contains("Joseph Bates") && bn.contains("John Wesley") && bn.contains("ni Juan."), bn);
             String jo = TextPrep.sayTagalog("Si Jose at si Moises, ni Josue; sabi ni Noe.");
-            check("Jose is said in two syllables with its e (Ho-seh, not Hose said 'Hos'); Moises, Josue, Noe too", jo.contains("Si Ho-seh at")
-                    && jo.contains("Mo-ih-ses") && jo.contains("Ho-su-eh") && jo.contains("No-eh."), jo);
+            check("Jose is said in two syllables with its e (Ho-seh, not Hose said 'Hos'); Moises as Mo-ises (the owner: Mo-ih-ses sounded wrong), Josue, Noe too", jo.contains("Si Ho-seh at")
+                    && jo.contains("Mo-ises") && jo.contains("Ho-su-eh") && jo.contains("No-eh."), jo);
             String ci = TextPrep.sayTagalog("Dinala ni Cain ang handog; si Isaac ay nasa Bethel.") + " | " + TextPrep.bibleNames("ni Seth at Methuselah");
             check("Cain, Isaac and Bethel said the Tagalog way; Seth and Methuselah become Set and Matusalem", ci.contains("ni Ka-in ang")
                     && ci.contains("Ih-sa-ak") && ci.contains("Bet-el") && ci.contains("ni Set at Matusalem"), ci);
