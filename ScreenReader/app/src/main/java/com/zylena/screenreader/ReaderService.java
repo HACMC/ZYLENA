@@ -1548,6 +1548,9 @@ public class ReaderService extends AccessibilityService {
             return true;
         }
         scanning = true;
+        // The shown translation is off while the page is scanned (it covered the page and its language icon, and the
+        // scan looked broken), and back on when the reading starts.
+        if (overlay != null) overlay.pause();
         scanned = false;
         scanOrder.clear();
         spots.clear();
@@ -1640,6 +1643,7 @@ public class ReaderService extends AccessibilityService {
         showGen++;
         if (scanning) Logs.d(this, "whole page: scan stopped");
         scanning = false;
+        translationBack();
         hideBanner();
         updateButtonIcon();
     }
@@ -2195,6 +2199,7 @@ public class ReaderService extends AccessibilityService {
         if (gen != scanGen) return;
         scanning = false;
         if (scanOrder.isEmpty()) {
+            translationBack();
             hideBanner();
             updateButtonIcon();
             return;
@@ -2220,9 +2225,11 @@ public class ReaderService extends AccessibilityService {
         currentLine = -1;
         if (savingInstead()) {
             placing = false;
+            translationBack();
             return;
         }
         if (segs.isEmpty()) {
+            translationBack();
             hideBanner();
             updateButtonIcon();
             finishScannedPage();
@@ -2244,6 +2251,7 @@ public class ReaderService extends AccessibilityService {
         Runnable read = () -> {
             placing = false;
             if (gen != scanGen) return;
+            translationBack();
             hideBanner();
             showResumeNote();
             // The first paragraph is already in place, before the voice starts.
@@ -2267,6 +2275,7 @@ public class ReaderService extends AccessibilityService {
             goingUp = true;
             upFirst = upLast = -1;
             hideBanner();
+            translationBack();
             Speaker.get(this).speak(from, true);
             toTop(gen, 0, () -> {
                 goingUp = false;
@@ -2279,6 +2288,7 @@ public class ReaderService extends AccessibilityService {
             placing = false;
             hideBanner();
             showResumeNote();
+            translationBack();
             Speaker.get(this).speak(from, true);
         } else if (back && start == 0) toTop(gen, 0, place);
         else place.run();
@@ -3588,6 +3598,15 @@ public class ReaderService extends AccessibilityService {
                 android.widget.Toast.LENGTH_LONG).show();
         // The reading's outline, the "who is speaking" label, the internet note and the button go back above the
         // translation (the owner: the outline was behind it), so the reading can be followed and the button tapped.
+        raise(onScreenMark);
+        raise(whoPill);
+        raise(netNote);
+        raise(button);
+    }
+
+    /** The shown translation, paused for the scan, comes back, with the reading's outline and the button above it. */
+    private void translationBack() {
+        if (overlay == null || !overlay.resume()) return;
         raise(onScreenMark);
         raise(whoPill);
         raise(netNote);

@@ -72,6 +72,7 @@ final class TranslateOverlay {
 
     /** On or off. True when it is on now. */
     boolean toggle() {
+        paused = false;
         if (layer != null) {
             hide();
             return false;
@@ -105,7 +106,35 @@ final class TranslateOverlay {
         return true;
     }
 
+    /** Off for now (the page is being scanned: the boxes would hide the page from the scan); resume() puts it back. */
+    void pause() {
+        if (layer == null) return;
+        off();
+        paused = true;
+        Logs.d(svc, "show translation: paused while the page is scanned");
+    }
+
+    /** Back on after pause(), if the same app is still in front. True when it came back. */
+    boolean resume() {
+        if (!paused) return false;
+        paused = false;
+        if (layer != null) return false;
+        AccessibilityNodeInfo root = svc.getRootInActiveWindow();
+        if (root == null) return false;
+        CharSequence p = root.getPackageName();
+        root.recycle();
+        if (p == null || !p.toString().equals(app)) return false; // another app came up: it stays off
+        return show();
+    }
+
+    private boolean paused;
+
     void hide() {
+        paused = false;
+        off();
+    }
+
+    private void off() {
         main.removeCallbacks(refresher);
         pending = false;
         if (layer != null) {
