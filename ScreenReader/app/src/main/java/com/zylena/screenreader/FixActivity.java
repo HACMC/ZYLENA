@@ -30,6 +30,10 @@ import java.util.List;
  */
 public class FixActivity extends Activity {
     static final String EXTRA_PAGE = "page", EXTRA_AT = "at", EXTRA_LANGS = "langs";
+    /** From "Words to fix": which of them (it leaves that list once fixed), and the word to start with. */
+    static final String EXTRA_ITEM = "item", EXTRA_WORD = "word";
+    private long item;
+    private TextView dictionary; // which part of the word is said stronger
     private final List<Integer> paraStart = new ArrayList<>(); // where each paragraph begins in text
     private java.util.ArrayList<String> langs;
     private TextView ideas; // other ways to write the word so the voice says it differently
@@ -53,6 +57,7 @@ public class FixActivity extends Activity {
         super.onCreate(b);
         java.util.ArrayList<String> page = getIntent().getStringArrayListExtra(EXTRA_PAGE);
         int at = getIntent().getIntExtra(EXTRA_AT, 0);
+        item = getIntent().getLongExtra(EXTRA_ITEM, 0);
         StringBuilder all = new StringBuilder();
         langs = getIntent().getStringArrayListExtra(EXTRA_LANGS);
         for (int i = 0; page != null && i < page.size(); i++) {
@@ -80,7 +85,8 @@ public class FixActivity extends Activity {
 
         col.addView(Theme.eyebrow(this, "Pronunciation"));
         col.addView(Theme.title(this, "Fix a word", 28));
-        col.addView(label("This is the whole page as it is read, opened where the voice was. Tap the word that sounded wrong. "
+        col.addView(label((item != 0 ? "This is what was read when you tapped Sounds wrong." : "This is the whole page as it is read, opened where the voice was.")
+                + " Tap the word that sounded wrong. "
                 + "For a phrase, tap its first word, then its last."));
 
         LinearLayout search = new LinearLayout(this);
@@ -137,6 +143,10 @@ public class FixActivity extends Activity {
         col.addView(label("Say it as"));
         right = field("How it should be said");
         col.addView(right);
+        dictionary = Theme.body(this, "", Theme.INK, 16);
+        dictionary.setPadding(0, Theme.dp(this, 10), 0, 0);
+        dictionary.setVisibility(View.GONE);
+        col.addView(dictionary);
         hints = new TextView(this);
         hints.setTextColor(Theme.GOLD_LIGHT);
         hints.setTextSize(15);
@@ -192,6 +202,23 @@ public class FixActivity extends Activity {
         getWindow().setLayout(getResources().getDisplayMetrics().widthPixels * 94 / 100, ViewGroup.LayoutParams.WRAP_CONTENT);
         show();
         scrollTo(startAt);
+        String first = getIntent().getStringExtra(EXTRA_WORD);
+        new Thread(() -> {
+            Stress.load(getApplicationContext());
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (from >= 0) {
+                    if (from == to) sayIdeas(wrong.getText().toString()); // tapped before the list was ready
+                } else if (first != null) {
+                    for (int i = 0; i < words.size(); i++) {
+                        if (!bare(text.substring(words.get(i)[0], words.get(i)[1])).equals(first)) continue;
+                        tap(i);
+                        scrollTo(words.get(i)[0]);
+                        break;
+                    }
+                }
+            });
+        }, "zylena-stress").start();
     }
 
     /** Brings the text at this place into view. */
@@ -299,6 +326,11 @@ public class FixActivity extends Activity {
         said.setText(sp);
     }
 
+    /** Without the quotation marks and full stops around it. */
+    private static String bare(String s) {
+        return s.replaceAll("\\s+", " ").replaceAll("^[^\\p{L}\\d]+|[^\\p{L}\\d]+$", "");
+    }
+
     /** First tap: that word. Second tap: the phrase from the first word to this one. A third starts again. */
     private void tap(int i) {
         if (from < 0 || from != to) {
@@ -308,8 +340,7 @@ public class FixActivity extends Activity {
             from = a;
             to = z;
         }
-        String phrase = text.substring(words.get(from)[0], words.get(to)[1])
-                .replaceAll("\\s+", " ").replaceAll("^[^\\p{L}\\d]+|[^\\p{L}\\d]+$", ""); // without the quotation marks and full stops around it
+        String phrase = bare(text.substring(words.get(from)[0], words.get(to)[1]));
         wrong.setText(phrase);
         // A word fixed before: say so, so it isn't fixed twice.
         for (String[] p : TextPrep.parseSay(Prefs.sayList(this))) {
@@ -333,6 +364,9 @@ public class FixActivity extends Activity {
 
     /** Other ways to write the word so the voice says it another way: tap one to try it, then Hear my fix. */
     private void sayIdeas(String word) {
+        String known = TextPrep.FIL.equals(lang()) ? Stress.line(word) : "";
+        dictionary.setText(known.isEmpty() ? "" : "\uD83D\uDCD6  " + known);
+        dictionary.setVisibility(known.isEmpty() ? View.GONE : View.VISIBLE);
         List<String> got = word.isEmpty() ? new ArrayList<>() : TextPrep.sayIdeas(word, TextPrep.FIL.equals(lang()));
         if (got.isEmpty()) {
             ideas.setVisibility(View.GONE);
@@ -443,6 +477,7 @@ public class FixActivity extends Activity {
         }
         Prefs.setLists(this, say, skip);
         fixed = never ? null : w;
+        if (item != 0) WrongWords.remove(this, item);
         Logs.d(this, never ? "fix: never read \"" + w + "\"" : "fix: \"" + w + "\" is said \"" + r + "\"");
         Toast.makeText(this, never ? "\"" + w + "\" won't be read any more." : "From now on \"" + w + "\" is said \"" + r + "\".", Toast.LENGTH_LONG).show();
         finish();
@@ -484,6 +519,6 @@ public class FixActivity extends Activity {
         super.onDestroy();
         // Reading goes on from the word just fixed, so the fix is heard right away and nothing before it is read again
         // (from the paragraph it stopped at when nothing was fixed).
-        if (isFinishing() && Speaker.get(this).isPaused()) Speaker.get(this).resumeFrom(fixed);
+        if (item == 0 && isFinishing() && Speaker.get(this).isPaused()) Speaker.get(this).resumeFrom(fixed);
     }
 }

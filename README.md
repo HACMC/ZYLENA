@@ -22,7 +22,13 @@ virtual phone (`ScreenReader/testing/`), and publishes the APK when every check 
 
 Release APKs are signed with a key kept in the `ZYLENA_KEYSTORE_B64` secret, never in this repository.
 
+## Credits
+
+`ScreenReader/app/src/main/assets/words/tl_stress.dat` (which syllable of a Tagalog word is stressed) is taken from
+[Wiktionary](https://en.wiktionary.org), through [kaikki.org](https://kaikki.org/dictionary/Tagalog/), and is under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+
 ## License and brand
 
-The code is MIT licensed (`LICENSE`). The **ZYLENA name, logo, app icon and gold theme are not**:
+The code is MIT licensed (`LICENSE`); the word list above keeps its own license. The **ZYLENA name, logo, app icon and gold theme are not**:
 they belong to ZYLENA and may not be used for other apps without permission. See [TRADEMARKS.md](TRADEMARKS.md).

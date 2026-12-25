@@ -498,6 +498,26 @@ final class Speaker {
     }
 
     /**
+     * For "Words to fix": the piece being read as "Fix a word" shows it (before the fixes and respellings, so a fix matches), the
+     * part around the voice's place when it is long, and its language. Null when nothing is being read.
+     */
+    String[] sentenceNow() {
+        List<TextPrep.Seg> rs = currentRuns;
+        if (rs == null || rs.isEmpty() || !isSpeaking()) return null;
+        TextPrep.Seg r = rs.get(Math.max(0, Math.min(curRun, rs.size() - 1)));
+        StringBuilder sb = new StringBuilder();
+        for (String[] part : VoiceParts.of(r)) sb.append(sb.length() > 0 ? " " : "").append(TextPrep.sayName(part[0], part[1]));
+        String t = TextPrep.unmark(sb.toString()).replace('\n', ' ').trim();
+        if (t.length() > 300) {
+            int pos = (int) (spokenFraction(r) * t.length()), a = Math.max(0, pos - 200), b = Math.min(t.length(), pos + 80);
+            if (a > 0) a = t.indexOf(' ', a) + 1;
+            if (b < t.length()) b = Math.max(a, t.lastIndexOf(' ', b));
+            t = t.substring(a, b).trim();
+        }
+        return new String[]{t, r.lang};
+    }
+
+    /**
      * For the "sounded wrong" mark: everything the reader decided for the sentence being said (and the one before), so what sounded
      * wrong can be found and fixed, with no need to describe it.
      */

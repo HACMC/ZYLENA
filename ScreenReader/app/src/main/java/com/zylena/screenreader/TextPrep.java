@@ -1408,6 +1408,13 @@ final class TextPrep {
             out.add(String.join(" ", w.split(""))); // "EGW" letter by letter
         }
         out.add(syllables(w));
+        // The strong syllable as the dictionary has it: with an accent mark ("propes\u00EDya"), and with its vowel doubled.
+        Stress.Found known = filVoice ? Stress.find(w) : null;
+        if (known != null) for (int k : known.from) {
+            out.add(Stress.accent(w, k));
+            String a = Stress.accent(w, k);
+            for (int i = 0; i < w.length(); i++) if (a.charAt(i) != w.charAt(i)) out.add(w.substring(0, i + 1) + Character.toLowerCase(w.charAt(i)) + w.substring(i + 1));
+        }
         String sound;
         if (filVoice) {
             // An English or foreign spelling, written the way a Filipino would say it.

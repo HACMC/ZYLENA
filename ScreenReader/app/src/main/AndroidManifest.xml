@@ -41,6 +41,11 @@
             android:name=".LogActivity"
             android:exported="false" />
 
+        <!-- "Words to fix": what was marked with "Sounds wrong", to fix later. -->
+        <activity
+            android:name=".WrongWordsActivity"
+            android:exported="false" />
+
         <!-- The voice lab: try a kind of voice with exact settings, apart from the real ones. -->
         <activity
             android:name=".VoiceLabActivity"

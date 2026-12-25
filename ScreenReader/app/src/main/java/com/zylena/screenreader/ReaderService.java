@@ -4177,8 +4177,10 @@ public class ReaderService extends AccessibilityService {
         if (n != null) d.append("  by ").append(n.who).append(" \u00B7 ").append(n.voice).append('\n');
         Faults.add(this, true, "sounds wrong", d.toString());
         Logs.d(this, "MARK sounds wrong: " + near);
+        String[] whole = sp.sentenceNow();
+        if (whole != null) WrongWords.add(this, app, whole[0], whole[1]); // to fix later, in "Words to fix"
         faultButton(); // (the count goes up)
-        android.widget.Toast.makeText(this, "Saved: " + (near.length() > 60 ? near.substring(0, 60) + "\u2026" : near), android.widget.Toast.LENGTH_SHORT).show();
+        android.widget.Toast.makeText(this, "Saved in Words to fix: " + (near.length() > 60 ? near.substring(0, 60) + "\u2026" : near), android.widget.Toast.LENGTH_SHORT).show();
     }
 
     private void showFaultCard() {
@@ -4310,6 +4312,15 @@ public class ReaderService extends AccessibilityService {
         TextView count = Theme.body(this, n == 0 ? "No faults saved" : n == 1 ? "1 fault saved" : n + " faults saved", Theme.MUTED, 12);
         count.setPadding(0, Theme.dp(this, 6), 0, 0);
         nowFaultBox.addView(count);
+        int fix = WrongWords.count(this);
+        if (fix == 0) return;
+        TextView open = Theme.body(this, "\u270E  Words to fix (" + fix + ")", Theme.GOLD_LIGHT, 14);
+        open.setPadding(0, Theme.dp(this, 8), 0, Theme.dp(this, 6));
+        open.setOnClickListener(v -> {
+            hideNowCard();
+            startActivity(new android.content.Intent(this, WrongWordsActivity.class).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+        });
+        nowFaultBox.addView(open);
     }
 
     private void toggleNowCard() {

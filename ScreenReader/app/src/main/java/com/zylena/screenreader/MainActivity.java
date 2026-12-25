@@ -62,7 +62,7 @@ public class MainActivity extends Activity {
     private boolean packOnPhone;
     private Ui.Row keyRow, aiRow, styleRow, glossRow, netRow, onlineVoiceRow, dataRow, aliveRow, fanRow, tuckRow;
     private Ui.Row floatRow, autoRow, resumeRow, pageRow, nextRow, markRow, timeRow, buttonsRow, refsRow, notifRow, shakeRow;
-    private Ui.Row enRow, filRow, appRow, sleepRow, accessRow, sayRow, skipRow, readAppRow;
+    private Ui.Row enRow, filRow, appRow, sleepRow, accessRow, sayRow, wrongRow, skipRow, readAppRow;
     private TextView warn;
 
     @Override
@@ -680,6 +680,8 @@ public class MainActivity extends Activity {
         LinearLayout say = Ui.group(this);
         sayRow = Ui.nav(this, R.drawable.ic_translate, "My pronunciations", "", () -> editList(true));
         Ui.add(say, sayRow.view);
+        wrongRow = Ui.nav(this, R.drawable.ic_translate, "Words to fix", "", () -> startActivity(new Intent(this, WrongWordsActivity.class)));
+        Ui.add(say, wrongRow.view);
         col.addView(say);
 
         col.addView(Ui.section(this, "How words are said"));
@@ -1719,6 +1721,8 @@ public class MainActivity extends Activity {
         set(shakeRow, Prefs.shakeStop(this));
         int say = TextPrep.parseSay(Prefs.sayList(this)).size(), skip = TextPrep.parseSkip(Prefs.skipList(this)).size();
         sayRow.setSub(say == 0 ? "Teach it how to say a word" : say + (say == 1 ? " word" : " words"));
+        int wrong = WrongWords.count(this);
+        wrongRow.setSub(wrong == 0 ? "What you mark with Sounds wrong waits here" : wrong + " waiting for you");
         skipRow.setSub(skip == 0 ? "Words or phrases never read" : skip + (skip == 1 ? " item" : " items"));
 
         fil2Row.setSub(voice2Label(TextPrep.FIL));

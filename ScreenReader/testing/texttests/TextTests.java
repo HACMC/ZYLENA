@@ -432,6 +432,27 @@ public class TextTests {
             check("built-in: English voice keeps us", e.contains(" us ") && e.contains("earlier") && e.contains("bus"), e);
             String g = TextPrep.say("Ang mga Gentil ay nakinig.", TextPrep.FIL);
             check("built-in: Gentil", g.contains("hentil"), g);
+            // The dictionary of stressed syllables (suggestions in "Fix a word" and "Words to fix").
+            try {
+                Stress.load(new java.util.zip.GZIPInputStream(new java.io.FileInputStream("app/src/main/assets/words/tl_stress.dat")));
+            } catch (java.io.IOException ex) {
+                check("the stress list can be read", false, ex.toString());
+            }
+            String st = Stress.line("propesiya") + " | " + Stress.line("bumangong") + " | " + Stress.line("ilawang") + " | " + Stress.line("Maaga")
+                    + " | " + Stress.line("kati") + " | " + Stress.line("Schabowski") + " | " + Stress.line("sa") + " | " + Stress.line("kondisyon");
+            check("which syllable is stressed: propesiya, bumangong (from bangon), kati has two ways, unknown words nothing",
+                    st.equals("Dictionary: pro-pe-SI-ya | Probably: bu-MA-ngong or bu-ma-NGONG (from \"bangon\" or \"bango\") | Dictionary: i-la-WANG"
+                            + " | Dictionary: ma-A-ga | Dictionary: ka-TI or KA-ti (it depends on the meaning) |  |  | Dictionary: kon-dis-YON"), st);
+            String si = String.join(" ", TextPrep.sayIdeas("propesiya", true));
+            check("Fix a word offers the dictionary's stress first", si.startsWith("pro-pe-si-ya propes\u00EDya propesiiya"), si);
+            List<String> tc = new ArrayList<>();
+            for (String[] w : Stress.toCheck("ang Panginoon ay bumangong maaga at nagsugo, sapagkat siya ay nagdalang habag", 3)) tc.add(w[0] + "=" + w[1]);
+            check("Words to fix points at the less usual words", tc.contains("bumangong=bu-MA-ngong or bu-ma-NGONG") && !tc.toString().contains("Panginoon"), tc.toString());
+            List<String[]> wasSay = TextPrep.userSay;
+            TextPrep.userSay = TextPrep.parseSay("propesiya = propes\u00EDya");
+            String ac = TextPrep.say("Ang propesiya ay totoo.", TextPrep.FIL);
+            TextPrep.userSay = wasSay;
+            check("a fix with an accent mark reaches the voice as written", ac.contains("Ang propes\u00EDya ay"), ac);
             String n1 = TextPrep.say("Sa gayo\u2019y kinuha ang Panginoo\u2019y ang bayan, at ang baya\u2019y nagpuri.", TextPrep.FIL);
             check("contraction: the n comes back (gayo'y, Panginoo'y, bayan'y)", n1.contains("ga-yon ay") && n1.contains("Panginoon ay") && n1.contains("bayan ay") && !n1.contains("gayo ay"), n1);
             String n2 = TextPrep.say("Siya\u2019y umalis, at ako\u2019y sumunod; ito\u2019y totoo.", TextPrep.FIL);
