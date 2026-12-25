@@ -447,6 +447,14 @@ public class TextTests {
             String jo = TextPrep.sayTagalog("Si Jose at si Moises, ni Josue; sabi ni Noe.");
             check("Jose is said in two syllables with its e (Ho-seh, not Hose said 'Hos'); Moises as Mo-ises (the owner: Mo-ih-ses sounded wrong), Josue, Noe too", jo.contains("Si Ho-seh at")
                     && jo.contains("Mo-ises") && jo.contains("Ho-su-eh") && jo.contains("No-eh."), jo);
+            List<String[]> was = TextPrep.userSay;
+            List<String[]> mine = new ArrayList<>();
+            mine.add(new String[]{"ilawang", "i-la-wang"});
+            TextPrep.userSay = mine;
+            String il = TextPrep.sayTagalog(TextPrep.userFix("gaya ng isang ilawang nagliliwanag. Ang titik i."));
+            TextPrep.userSay = was;
+            check("a word the user spelled is said as typed (i-la-wang, not ih-la-wang); other lone vowels still get the h",
+                    il.contains("isang i-la-wang nagliliwanag") && il.contains("titik ih."), il);
             String ci = TextPrep.sayTagalog("Dinala ni Cain ang handog; si Isaac ay nasa Bethel.") + " | " + TextPrep.bibleNames("ni Seth at Methuselah");
             check("Cain, Isaac and Bethel said the Tagalog way; Seth and Methuselah become Set and Matusalem", ci.contains("ni Ka-in ang")
                     && ci.contains("Ih-sa-ak") && ci.contains("Bet-el") && ci.contains("ni Set at Matusalem"), ci);

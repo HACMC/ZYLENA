@@ -399,7 +399,20 @@ final class TextPrep {
         java.util.regex.Matcher m = LONE_VOWEL.matcher(s);
         if (!m.find()) return s;
         StringBuffer sb = new StringBuffer();
+        // A word spelled by the user ("ilawang = i-la-wang") is said exactly as they typed it: the "h" made it "ih-la-wang",
+        // which the Bible voice said differently from the storyteller.
+        java.util.Set<String> typed = new java.util.HashSet<>();
+        for (String[] p : userSay) typed.add(p[1].toLowerCase(Locale.ROOT));
         do {
+            if (!typed.isEmpty()) {
+                int a = m.start(), z = m.end();
+                while (a > 0 && (Character.isLetter(s.charAt(a - 1)) || s.charAt(a - 1) == '-')) a--;
+                while (z < s.length() && (Character.isLetter(s.charAt(z)) || s.charAt(z) == '-')) z++;
+                if (typed.contains(s.substring(a, z).toLowerCase(Locale.ROOT))) {
+                    m.appendReplacement(sb, m.group(1));
+                    continue;
+                }
+            }
             // The word "o" ("ito o iyon", or) is a Tagalog word the voice knows: left as it is, unless it is a split word's piece.
             boolean orWord = m.group(1).equals("o") && (m.start() == 0 || s.charAt(m.start() - 1) != '-')
                     && (m.end() >= s.length() || s.charAt(m.end()) != '-');
