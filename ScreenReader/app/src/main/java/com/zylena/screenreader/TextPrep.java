@@ -299,7 +299,8 @@ final class TextPrep {
             {"himppawid", "himpapawid"}, {"Verbo", "Berbo"}, {"patotoo", "pa-to-to-o"},
             // The owner's My pronunciations (Dec 2026), built in for everyone.
             {"Jesukristo", "Hesucristo"}, {"sumasaatin", "su-masa-atin"}, {"santinakpan", "san-ti-nak-pan"}, {"nakatarok", "naka-tarok"},
-            {"pagtubos", "pag-tu-bos"}, {"aahon", "ah-ah-hoon"}, {"ilawang", "i-la-wang"}};
+            {"pagtubos", "pag-tu-bos"}, {"aahon", "ah-ah-hoon"}, {"ilawang", "i-la-wang"}, {"kondisyon", "kondis-yon"},
+            {"sumasa", "su-ma-sa"}, {"bumangong", "bu-ma-ngon-nang"}, {"kati", "ka-ti"}, {"ibabaling", "i-ba-ba-ling"}};
     private static final Pattern[] VOICE_SAY_P = new Pattern[VOICE_SAY.length];
 
     static {

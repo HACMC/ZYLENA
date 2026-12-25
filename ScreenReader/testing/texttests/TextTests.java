@@ -458,6 +458,9 @@ public class TextTests {
             String bi = TextPrep.sayTagalog("Si Jesukristo ay sumasaatin sa santinakpan; hindi nakatarok ang pagtubos, gaya ng isang ilawang.");
             check("the owner's pronunciations built in for everyone", bi.contains("Hesucristo") && bi.contains("su-masa-atin") && bi.contains("san-ti-nak-pan")
                     && bi.contains("naka-tarok") && bi.contains("pag-tu-bos") && bi.contains("isang i-la-wang."), bi);
+            String bm = TextPrep.sayTagalog("na bumangong maaga; ang kondisyon ay ibabaling, sumasa kati.");
+            check("more of the owner's: bu-ma-ngon-nang, kondis-yon, i-ba-ba-ling, su-ma-sa, ka-ti (said as written)", bm.contains("na bu-ma-ngon-nang maaga")
+                    && bm.contains("kondis-yon") && bm.contains("i-ba-ba-ling") && bm.contains("su-ma-sa ka-ti."), bm);
             String ci = TextPrep.sayTagalog("Dinala ni Cain ang handog; si Isaac ay nasa Bethel.") + " | " + TextPrep.bibleNames("ni Seth at Methuselah");
             check("Cain, Isaac and Bethel left as written; Seth and Methuselah become Set and Matusalem", ci.contains("ni Cain ang")
                     && ci.contains("si Isaac ay") && ci.contains("Bethel.") && ci.contains("ni Set at Matusalem"), ci);
