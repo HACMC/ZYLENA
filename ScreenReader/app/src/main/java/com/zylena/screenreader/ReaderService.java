@@ -1549,7 +1549,7 @@ public class ReaderService extends AccessibilityService {
         }
         scanning = true;
         // The shown translation is off while the page is scanned (it covered the page and its language icon, and the
-        // scan looked broken), and back on when the reading starts.
+        // scan looked broken), and back on only when the reading starts (stopped before then: it stays off until a reading).
         if (overlay != null) overlay.pause();
         scanned = false;
         scanOrder.clear();
@@ -1643,7 +1643,6 @@ public class ReaderService extends AccessibilityService {
         showGen++;
         if (scanning) Logs.d(this, "whole page: scan stopped");
         scanning = false;
-        translationBack();
         hideBanner();
         updateButtonIcon();
     }
@@ -2199,7 +2198,6 @@ public class ReaderService extends AccessibilityService {
         if (gen != scanGen) return;
         scanning = false;
         if (scanOrder.isEmpty()) {
-            translationBack();
             hideBanner();
             updateButtonIcon();
             return;
@@ -2225,11 +2223,9 @@ public class ReaderService extends AccessibilityService {
         currentLine = -1;
         if (savingInstead()) {
             placing = false;
-            translationBack();
             return;
         }
         if (segs.isEmpty()) {
-            translationBack();
             hideBanner();
             updateButtonIcon();
             finishScannedPage();
