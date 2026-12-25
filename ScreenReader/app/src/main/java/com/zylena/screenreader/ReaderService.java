@@ -1680,15 +1680,22 @@ public class ReaderService extends AccessibilityService {
         return first.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.getId());
     }
 
-    /** The page's title, as the scan found it, asked to show itself when it is above the screen. */
+    /**
+     * The page's first paragraph as the scan found it (a title, or the first verse on a Bible page without one), asked to show
+     * itself when it is above the screen. The second one when the first is not in the scrolling part (a title fixed above it).
+     */
     private boolean showTitle(AccessibilityNodeInfo list) {
         List<String> ls = lines;
-        if (ls == null || ls.isEmpty()) return false;
-        java.util.Set<String> w = new java.util.HashSet<>();
-        w.add(ls.get(0));
-        List<AccessibilityNodeInfo> found = ScreenText.find(list, w);
-        if (found.isEmpty() || found.get(0).isVisibleToUser()) return false;
-        return found.get(0).performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.getId());
+        if (ls == null) return false;
+        for (int k = 0; k < Math.min(2, ls.size()); k++) {
+            java.util.Set<String> w = new java.util.HashSet<>();
+            w.add(ls.get(k));
+            List<AccessibilityNodeInfo> found = ScreenText.find(list, w);
+            if (found.isEmpty()) continue;
+            if (found.get(0).isVisibleToUser()) return false; // on screen already
+            return found.get(0).performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.getId());
+        }
+        return false;
     }
 
     /**
