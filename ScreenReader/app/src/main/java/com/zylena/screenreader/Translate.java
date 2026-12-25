@@ -84,7 +84,7 @@ final class Translate {
 
     /** The Tagalog the reader respelled for its voice goes back to the usual spelling before it is translated. */
     private static final String[][] UNSAY = {
-            {"Hesu Kristo", "Jesus Christ"}, {"Hesus", "Jesus"}, {"Kristo", "Christ"}, {"Huwan", "John"}, {"Ho-se", "Joseph"}, {"Hose", "Joseph"},
+            {"Hesu Kristo", "Jesus Christ"}, {"Hesus", "Jesus"}, {"Kristo", "Christ"}, {"Huwan", "John"}, {"Ho-seh", "Joseph"}, {"Ho-se", "Joseph"}, {"Hose", "Joseph"},
             {"Herusalem", "Jerusalem"}, {"Heremias", "Jeremiah"}, {"Ho-su-e", "Joshua"}, {"Hosue", "Joshua"}, {"Hudas", "Judas"}, {"Hudea", "Judea"},
             {"Huda", "Judah"}, {"Hordan", "Jordan"}, {"Hehoba", "Jehovah"}};
 

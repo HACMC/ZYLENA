@@ -159,13 +159,14 @@ final class TextPrep {
      */
     private static final String[][] TAGALOG_SAY = {
             {"Jesu-?Cristo|Hesu-?Kristo|Jesucristo|Hesukristo", "Hesu Kristo"},
-            {"Jesus|Jesús", "Hesus"}, {"Cristo", "Kristo"}, {"Juan", "Huwan"}, {"Jose|José", "Ho-se"},
+            {"Jesus|Jesús", "Hesus"}, {"Cristo", "Kristo"}, {"Juan", "Huwan"}, {"Jose|José", "Ho-seh"},
             {"Jerusalem|Jerusalen", "Herusalem"}, {"Jeremias|Jeremías", "Heremias"}, {"Josue|Josué", "Ho-su-e"},
             {"Juda", "Huda"}, {"Judas", "Hudas"}, {"Judea", "Hudea"}, {"Jordan|Jordán", "Hordan"},
             {"Jehova|Jehová", "Hehoba"}, {"Santiago", "Santiyago"},
-            // (Two syllables or more, written apart: "Hose" was said as one, like "Jos" (the owner); "Noe" like "no".)
+            // (Written apart, a last "e" with an "h": "Hose" and "Ho-se" were said "Hos", the "e" dropped as in English (the owner).)
             {"Noe|Noé", "No-e"}, {"Raquel", "Ra-kel"}, {"Faraon|Faraón", "Pa-ra-on"}, {"Zaqueo", "Sa-ke-o"},
-            {"Ezechias|Ezequias", "E-se-ki-yas"}, {"Moises|Moisés", "Mo-i-ses"}};
+            {"Ezechias|Ezequias", "E-se-ki-yas"}, {"Moises|Moisés", "Mo-i-ses"},
+            {"Felipe", "Pe-li-peh"}, {"Bernabe", "Ber-na-beh"}};
     private static final Pattern[] TAGALOG_SAY_P = new Pattern[TAGALOG_SAY.length];
 
     static {
