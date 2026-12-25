@@ -850,6 +850,7 @@ public class ReaderService extends AccessibilityService {
                 + bottom + ", along " + markAlong + ", check " + checks + ", shift " + shift);
         if (Math.abs(shift) < Theme.dp(this, 24)) return;
 
+        if (fan != null || panel != null) return; // (not on top of the open shortcuts or controls: see swipe)
         // Down the empty left margin (touching words selects them); hold still before lifting so it stops.
         float x = swipeX(area);
         if (shift < 0) shift = Math.max(shift, -room / 2); // pulled down from below the middle (see swipe)
@@ -2534,6 +2535,12 @@ public class ReaderService extends AccessibilityService {
     private void swipe(Shot sh, int move, Runnable done) {
         if (android.os.Build.VERSION.SDK_INT < 26) {
             done.run();
+            return;
+        }
+        // Not while the shortcuts or the controls are open: the swipe landed on them and closed them, and the owner's tap
+        // on a shortcut was lost (the phone test's "That was wrong"). It waits until they are closed.
+        if (fan != null || panel != null) {
+            main.postDelayed(() -> swipe(sh, move, done), 300);
             return;
         }
         Rect area = sh.view;
