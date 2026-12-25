@@ -1680,6 +1680,17 @@ public class ReaderService extends AccessibilityService {
         return first.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.getId());
     }
 
+    /** The page's title, as the scan found it, asked to show itself when it is above the screen. */
+    private boolean showTitle(AccessibilityNodeInfo list) {
+        List<String> ls = lines;
+        if (ls == null || ls.isEmpty()) return false;
+        java.util.Set<String> w = new java.util.HashSet<>();
+        w.add(ls.get(0));
+        List<AccessibilityNodeInfo> found = ScreenText.find(list, w);
+        if (found.isEmpty() || found.get(0).isVisibleToUser()) return false;
+        return found.get(0).performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.getId());
+    }
+
     /**
      * The first paragraph the scan found (or the second: the first can be a title outside the scrolling area) shows in the upper
      * half of the scrolling area: the page is at its top (checkTop then makes sure from the picture). Looked for inside the
@@ -1760,7 +1771,9 @@ public class ReaderService extends AccessibilityService {
             // which brings the page to its top in one go.
             // (The page may stop short of its top after the leap, a long chapter in EGW Writings: asked again, twice at most,
             // rather than scrolled up step by step, which took 10 seconds there.)
-            if ((n == 0 || topJumped && n <= 2) && showFirst(list)) return 3;
+            // After the scan the page's title (its first paragraph, as the scan found it) is asked for by its words: the first
+            // words the app holds can be something else above it.
+            if ((n == 0 || topJumped && n <= 2) && (scanned && showTitle(list) || showFirst(list))) return 3;
             // The page's first paragraph (as the scan found it) is on screen: that is the top, reading can start. On a long page
             // (EGW Writings, 191 paragraphs) each scroll-up took about a second, and after the leap to the top another 20
             // seconds went by scrolling up until the app stopped.
