@@ -181,8 +181,17 @@ final class Stress {
         return guide(word, f.from[0]) + (f.from.length > 1 ? " or " + guide(word, f.from[1]) : "");
     }
 
-    /** One line about how the word is said, for the fix screen; "" when nothing is known. */
+    /** How the word is said now by a fix: the user's own ("My pronunciations"), else a built-in one; "" when it has none. */
+    static String already(String word) {
+        for (String[] p : TextPrep.userSay) if (p[0].equalsIgnoreCase(word)) return p[1];
+        for (String[] p : TextPrep.VOICE_SAY) if (p[0].equalsIgnoreCase(word)) return p[1];
+        return "";
+    }
+
+    /** One line about how the word is said, for the fix screen; "" when nothing is known. A fix comes before the dictionary. */
     static String line(String word) {
+        String mine = already(word);
+        if (!mine.isEmpty()) return "Fixed already: " + mine;
         Found f = find(word);
         if (f == null || f.from.length == 0) return "";
         if (!f.sure) return "Probably: " + ways(word, f) + " (from \"" + f.root + "\")";
@@ -195,6 +204,7 @@ final class Stress {
         java.util.Set<String> seen = new java.util.HashSet<>();
         for (String w : text.split("[^\\p{L}'\u2019-]+")) {
             if (vowels(w) < 3 || Character.isUpperCase(w.isEmpty() ? 'A' : w.charAt(0)) || !seen.add(w)) continue;
+            if (!already(w).isEmpty()) continue; // fixed before: the owner's way stays
             Found f = find(w);
             if (f == null || f.from.length == 0) continue;
             got.add(new String[]{w, ways(w, f), f.sure ? "1" : "0"});
