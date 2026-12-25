@@ -1782,12 +1782,19 @@ public class ReaderService extends AccessibilityService {
         }, r -> toTopNext(gen, n, refused, r == null ? 0 : r, then));
     }
 
+    private AccessibilityNodeInfo upText;
+
     /** Scroll-ups on the area that holds the text on screen until it can't go further. */
     private void upOnText(int gen, int n, int refused, Runnable then) {
         if (gen != scanGen) return;
         ask(() -> {
-            AccessibilityNodeInfo root = getRootInActiveWindow();
-            AccessibilityNodeInfo t = root == null ? null : scrollerOfText(root, true);
+            // (The area found once is used again: looking it up on a long page took half a second before each scroll-up.)
+            AccessibilityNodeInfo t = n > 0 && n % 8 != 0 && upText != null && upText.refresh() ? upText : null;
+            if (t == null) {
+                AccessibilityNodeInfo root = getRootInActiveWindow();
+                t = root == null ? null : scrollerOfText(root, true);
+            }
+            upText = t;
             if (t == null || !canScroll(t, false) || n >= 80) return 0;
             return scrollUp(t) ? 1 : 2;
         }, r -> {
@@ -2206,7 +2213,9 @@ public class ReaderService extends AccessibilityService {
         rects = new ArrayList<>();
         for (int i = 0; i < lines.size(); i++) rects.add(new Rect());
         fromPicture = false;
+        long prepAt = android.os.SystemClock.uptimeMillis();
         segs = prep(lines);
+        Logs.d(this, "whole page: prepared in " + (android.os.SystemClock.uptimeMillis() - prepAt) + " ms");
         scanned = true;
         currentLine = -1;
         if (savingInstead()) {
@@ -2219,8 +2228,11 @@ public class ReaderService extends AccessibilityService {
             finishScannedPage();
             return;
         }
+        long resumeAt = android.os.SystemClock.uptimeMillis();
         int start = resumeLine();
         List<TextPrep.Seg> from = segsFrom(start);
+        long tookMs = android.os.SystemClock.uptimeMillis() - resumeAt;
+        if (tookMs > 300) Logs.d(this, "whole page: finding where to start took " + tookMs + " ms");
         Logs.d(this, "whole page: reading " + lines.size() + " paragraphs" + (start > 0 ? ", from paragraph " + start : ""));
         // The first paragraphs' translation is asked for now, while the page goes back to the top (it took 4 seconds more after).
         Speaker.get(this).warm(from);

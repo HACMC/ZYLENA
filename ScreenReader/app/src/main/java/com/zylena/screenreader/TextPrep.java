@@ -400,7 +400,10 @@ final class TextPrep {
         if (!m.find()) return s;
         StringBuffer sb = new StringBuffer();
         do {
-            m.appendReplacement(sb, m.group(1) + "h");
+            // The word "o" ("ito o iyon", or) is a Tagalog word the voice knows: left as it is, unless it is a split word's piece.
+            boolean orWord = m.group(1).equals("o") && (m.start() == 0 || s.charAt(m.start() - 1) != '-')
+                    && (m.end() >= s.length() || s.charAt(m.end()) != '-');
+            m.appendReplacement(sb, orWord ? "o" : m.group(1) + "h");
         } while (m.find());
         m.appendTail(sb);
         return sb.toString();

@@ -439,7 +439,7 @@ public class TextTests {
             String n3 = TextPrep.say("Ang mga bulaan at ang kaaway ay lumapit, at pinagpaalamaan niya sila; magaaral sila ng bulaang aral.", TextPrep.FIL);
             String lv = TextPrep.sayTagalog("Umahon at aahon sila. Ang titik A at ang a. O Panginoon, piliin ang E o ang i; Kabanata I, noong A.D. 31, U-una siya, ito'y aso.");
             check("a vowel alone is said the Tagalog way (Ah, eh, Oh, ah-ahon), not inside A.D., Kabanata I or a word", lv.contains("titik Ah ") && lv.contains("ah-ahon") && lv.contains("Umahon")
-                    && lv.contains("ang ah.") && lv.contains("Oh Panginoon") && lv.contains("ang Eh oh ang ih;") && lv.contains("Kabanata I,")
+                    && lv.contains("ang ah.") && lv.contains("Oh Panginoon") && lv.contains("ang Eh o ang ih;") && lv.contains("Kabanata I,")
                     && lv.contains("A.D.") && lv.contains("Uh-una") && lv.contains("aso."), lv);
             String bn = TextPrep.bibleNames("Si Joseph ay pagod. Ang mga kapatid ni Joseph at si Judah; ayon kay Joseph Bates at John Wesley, sabi ni John.");
             check("Bible names left English become Ang Biblia's (Jose, Juda, Juan), but not Joseph Bates or John Wesley", bn.contains("Si Jose ay")
