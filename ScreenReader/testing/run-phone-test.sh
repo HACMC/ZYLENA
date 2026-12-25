@@ -256,8 +256,25 @@ that_was_wrong() {
     echo "that was wrong: FAIL (the menu with That was wrong never opened)"
     return 1
   fi
-  adb shell input tap "${WR%,*}" "${WR#*,}"
-  sleep 2
+  # The tap can be lost while ZYLENA moves the page into place for the paragraph just started (its own swipe takes
+  # the touch): it has failed that way now and then since the start. So: a short wait first, and if the tap did
+  # nothing, the row is tapped once more, as a person would.
+  local tries
+  for tries in 1 2; do
+    sleep 1
+    adb shell input tap "${WR%,*}" "${WR#*,}"
+    sleep 2
+    grep -q "shortcut: wrong\|fault marked: that was wrong" "$OUT/wrong.txt" && break
+    adb shell "run-as $Z cat files/faults.txt" 2>/dev/null | grep -q "YOU MARKED: that was wrong" && break
+    [ $tries = 2 ] && break
+    echo "that was wrong: the tap did nothing, tapping the row once more"
+    # (Opened again first if it closed; a tap on the button while it is open would close it.)
+    if grep -q "shortcuts closed\|button: " <(tail -5 "$OUT/wrong.txt"); then
+      adb shell input tap "$BX" "$BY"
+      sleep 2
+      WR=$(grep -o "TEST fan wrong at [0-9]*,[0-9]*" "$OUT/wrong.txt" | tail -1 | awk '{print $5}')
+    fi
+  done
   shot wrong-card
   kill $WL
   grep "fault" "$OUT/wrong.txt" | sed 's/^/  /'
