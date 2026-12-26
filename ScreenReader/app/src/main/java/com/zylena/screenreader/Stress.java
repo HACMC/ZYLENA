@@ -13,8 +13,8 @@ import java.util.Map;
 
 /**
  * Which part of a Tagalog word is said stronger, without internet: about 25,800 words from Wiktionary (assets/words/tl_stress.dat,
- * CC BY-SA 4.0), each with the stressed syllable counted from the end ("propesiya 2" is pro-pe-SI-ya). Used only to suggest ways
- * to say a word; it never changes the reading by itself.
+ * CC BY-SA 4.0), each with the stressed syllable counted from the end ("propesiya 2" is pro-pe-SI-ya). Used to suggest ways
+ * to say a word; it changes the reading only when "Say words by the dictionary" is switched on (see mark).
  */
 final class Stress {
     private Stress() {
@@ -34,6 +34,8 @@ final class Stress {
     }
 
     private static volatile Map<String, String> words;
+    /** Listed words that are everywhere in the Tagalog Bible: the phone's voice says these right already. */
+    private static volatile java.util.Set<String> common = new java.util.HashSet<>();
 
     static boolean ready() {
         return words != null;
@@ -42,13 +44,21 @@ final class Stress {
     /** Reads the list ("word 2" a line; "word 21" has two ways, the usual one first). */
     static void load(InputStream in) throws java.io.IOException {
         Map<String, String> m = new HashMap<>(40000);
+        java.util.Set<String> often = new java.util.HashSet<>();
         try (BufferedReader r = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
             String line;
             while ((line = r.readLine()) != null) {
                 int sp = line.indexOf(' ');
-                if (sp > 0) m.put(line.substring(0, sp), line.substring(sp + 1).trim());
+                if (sp <= 0) continue;
+                String d = line.substring(sp + 1).trim();
+                if (d.endsWith("c")) {
+                    often.add(line.substring(0, sp));
+                    d = d.substring(0, d.length() - 1);
+                }
+                m.put(line.substring(0, sp), d);
             }
         }
+        common = often;
         words = m;
     }
 
@@ -195,6 +205,31 @@ final class Stress {
         for (String[] p : TextPrep.userSay) if (p[0].equalsIgnoreCase(word)) return p[1];
         for (String[] p : TextPrep.VOICE_SAY) if (p[0].equalsIgnoreCase(word)) return p[1];
         return "";
+    }
+
+    private static final java.util.regex.Pattern PLAIN = java.util.regex.Pattern.compile("(?<![\\p{L}\\d'\u2019-])[a-z\u00F1]{4,}(?![\\p{L}\\d'\u2019-])");
+
+    /**
+     * For the phone's Tagalog voice, when "Say words by the dictionary" is on: the strong vowel of the less usual words marked ("panag\u00EDnip").
+     * Left alone: names, words fixed before (built in or the user's), words that are everywhere (already said right), words with two ways
+     * (which one is meant can't be told) and words only guessed from their root.
+     */
+    static String mark(String s) {
+        if (words == null) return s;
+        java.util.Set<String> fixed = new java.util.HashSet<>();
+        for (List<String[]> l : java.util.Arrays.asList(TextPrep.userSay, java.util.Arrays.asList(TextPrep.VOICE_SAY)))
+            for (String[] p : l) for (String x : p) for (String w : x.toLowerCase(Locale.ROOT).split("[^\\p{L}]+")) fixed.add(w);
+        java.util.regex.Matcher m = PLAIN.matcher(s);
+        StringBuffer sb = new StringBuffer();
+        while (m.find()) {
+            String w = m.group();
+            if (fixed.contains(w)) continue;
+            Found f = find(w);
+            if (f == null || !f.sure || f.from.length != 1 || common.contains(f.root)) continue;
+            m.appendReplacement(sb, accent(w, f.from[0]));
+        }
+        m.appendTail(sb);
+        return sb.toString();
     }
 
     /** One line about how the word is said, for the fix screen; "" when nothing is known. A fix comes before the dictionary. */

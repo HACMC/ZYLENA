@@ -577,7 +577,6 @@ final class Speaker {
     void speak(List<TextPrep.Seg> segs, boolean track) {
         stop();
         if (segs.isEmpty()) return;
-        FilVoice.warmUp(ctx);
         Kokoro.warmUp(ctx); // (its engine takes a few seconds to start: begun now, while the first lines are prepared)
         start(segs, track);
     }
@@ -664,7 +663,6 @@ final class Speaker {
         boolean wasPaused = paused;
         generation++;
         Kokoro.cancelAll();
-        FilVoice.cancelAll();
         if (rec != null) {
             rec = null;
             Logs.d(ctx, "saving audio: stopped");
@@ -1528,9 +1526,7 @@ final class Speaker {
             float vm = applyVoice(lang, parts.get(k)[3]);
             // Kokoro reads English when it is on: a voice of its own for each kind of speaker, a man's for a man, so the pitch
             // is not lowered to make one.
-            // (The Tagalog AI voice, a trial, reads the storyteller's Tagalog when it is switched on.)
-            final int kv = !Prefs.testMode(ctx) && FilVoice.reads(ctx, lang, parts.get(k)[3]) && FilSound.readable(parts.get(k)[0]) ? FilVoice.ID
-                    : Kokoro.speakerFor(ctx, lang, parts.get(k)[3]);
+            final int kv = Kokoro.speakerFor(ctx, lang, parts.get(k)[3]);
             if (kv >= 0) vm = 1f;
             // For the log: who reads each part and in which phone voice, whenever that changes within the run.
             if (k == 0 || !parts.get(k)[3].equals(parts.get(k - 1)[3])) {
@@ -1538,7 +1534,7 @@ final class Speaker {
                 String label = w3.isEmpty() || w3.startsWith("~") ? "storyteller" : "m".equals(wv) ? "Bible voice"
                         : Cast.isCode(wv) ? (Cast.nameOf(wv, lang.equals(TextPrep.FIL)) == null ? wv : Cast.nameOf(wv, lang.equals(TextPrep.FIL)) + " (" + wv + ")") : w3;
                 String said = parts.get(k)[0];
-                Logs.d(ctx, "run " + i + " part " + k + ": " + label + " in " + (kv == FilVoice.ID ? "the Tagalog AI voice" : kv >= 0 ? "Kokoro " + Kokoro.NAMES[kv] : lastSet == null ? "the default voice" : base(lastSet.getName()))
+                Logs.d(ctx, "run " + i + " part " + k + ": " + label + " in " + (kv >= 0 ? "Kokoro " + Kokoro.NAMES[kv] : lastSet == null ? "the default voice" : base(lastSet.getName()))
                         + (vm != 1f ? " (lowered " + vm + ")" : "") + ": " + (said.length() > 50 ? said.substring(0, 50) + "\u2026" : said));
             }
             // No man's voice in this language for God's words (Tagalog on many phones): asking the voice to speak lower is
@@ -1593,7 +1589,6 @@ final class Speaker {
             // For the "What's playing" card: this part, in plain words.
             Now described = describe(lang, who, lastSet, fx, asHeard ? "" : effCode, asHeard, divineLine, loud, fr, fp, i, s, t, tone);
             described.text = say;
-            if (kv == FilVoice.ID) described.voice = FilVoice.NAME;
             nowInfo.put(gen + ":" + i + ":" + k, described);
             final android.os.Bundle fhow = how;
             // A breath when another voice takes over, if the user wants one.
@@ -1889,10 +1884,9 @@ final class Speaker {
             prev = d;
             if (kokoro >= 0) {
                 d.pre = true;
-                d.voice = kokoro == FilVoice.ID ? "tagalog-ai" : "kokoro-" + Kokoro.NAMES[kokoro];
+                d.voice = "kokoro-" + Kokoro.NAMES[kokoro];
                 final String rid = d.rid;
-                if (kokoro == FilVoice.ID) FilVoice.record(ctx, d.text, rate, d.f, (ok, why, sr) -> deepRecorded(rid, !ok, why));
-                else Kokoro.record(ctx, d.text, kokoro, rate, d.f, (ok, why, sr) -> deepRecorded(rid, !ok, why));
+                Kokoro.record(ctx, d.text, kokoro, rate, d.f, (ok, why, sr) -> deepRecorded(rid, !ok, why));
             } else if (synthReady && ttsSynth != null && v != null) {
                 d.pre = true;
                 ttsSynth.setVoice(v);

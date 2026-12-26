@@ -28,11 +28,6 @@ Release APKs are signed with a key kept in the `ZYLENA_KEYSTORE_B64` secret, nev
 [Wiktionary](https://en.wiktionary.org), through [kaikki.org](https://kaikki.org/dictionary/Tagalog/), and is under
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
-The Tagalog AI voice (a trial, off by default, downloaded once from its own page and not part of this repository) is
-[Filipino Voice, Piper TTS](https://huggingface.co/IhorShevchuk/piper-voice-tl-filipino) by Ihor Shevchuk, trained on
-[filipino-tts-10k](https://huggingface.co/datasets/Ridhesh34/filipino-tts-10k) by Ridhesh Bhati, under
-[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/): not for commercial use.
-
 ## License and brand
 
 The code is MIT licensed (`LICENSE`); the word list above keeps its own license. The **ZYLENA name, logo, app icon and gold theme are not**:

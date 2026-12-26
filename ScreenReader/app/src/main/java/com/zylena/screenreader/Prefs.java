@@ -460,6 +460,11 @@ final class Prefs {
         TextPrep.moodMode = sp(c).getString("mood", "auto");
         TextPrep.respellNames = flag(c, "respell_names", true);
         TextPrep.respellSyon = flag(c, "respell_syon", true);
+        TextPrep.dictionary = flag(c, "say_dictionary", false);
+        if (TextPrep.dictionary && !Stress.ready()) {
+            final Context app = c.getApplicationContext();
+            new Thread(() -> Stress.load(app), "zylena-stress").start();
+        }
         TextPrep.learnFixes = flag(c, "learn_fixes", true);
         java.util.Set<String> gone = new java.util.HashSet<>();
         for (String k : sp(c).getString("voices_removed", "").split(",")) if (!k.trim().isEmpty()) gone.add(k.trim());

@@ -329,6 +329,8 @@ final class TextPrep {
      * Only "aa": the other pairs ("ua", "ea", "oo") are common in the English words of a Taglish text.
      */
     static volatile boolean learnFixes = true;
+    /** Settings, Reading: the stress of the less usual Tagalog words marked for the voice, from the dictionary (a trial, off). */
+    static volatile boolean dictionary = false;
     private static final Set<String> AA_COMMON = new HashSet<>(Arrays.asList((
             "aalalahanin aalisin aariin aariing alaala alapaap balaam bataan bayaan canaan daraan dumaan galaad higaan "
             + "hilagaan ikaanim ikaapat inaakala inaasahan inalaala itataas itinaas kaalaman kaaliwan kaarawan kaawaan kaaway "
@@ -541,6 +543,7 @@ final class TextPrep {
         String s = userFix(sayName(stutter(text), lang));
         if (!FIL.equals(lang)) return s;
         String r = sayTagalog(s);
+        if (dictionary) r = Stress.mark(r);
         return r.equals(s) ? s : userFix(r); // an older fix may be for the respelled word ("impreshon")
     }
 
