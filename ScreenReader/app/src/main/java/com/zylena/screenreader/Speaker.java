@@ -1800,6 +1800,32 @@ final class Speaker {
     private TextToSpeech ttsSynth;
     private volatile boolean synthReady;
 
+    private long wokenAt;
+
+    /**
+     * Google's online voice is slow the first time it is asked after a while (it connects again): reading waited up to 10 seconds
+     * for its first sentence. A tiny recording, never played, wakes it ahead: when the reading app comes up or the floating
+     * button is tapped. At most once in 45 seconds, and only with the online voice and internet.
+     */
+    void wakeOnlineVoice() {
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (now - wokenAt < 45_000L || speaking || paused || Prefs.testMode(ctx) || !Prefs.onlineVoice(ctx) || !Net.online(ctx)) return;
+        wokenAt = now;
+        ensureTts(() -> {
+            if (!synthReady || ttsSynth == null) { // the recording engine is started now, and woken once it is ready
+                initSynth();
+                wokenAt = 0;
+                main.postDelayed(this::wakeOnlineVoice, 2000);
+                return;
+            }
+            Voice v = chosenVoice(TextPrep.FIL);
+            if (v == null || !v.isNetworkConnectionRequired()) return;
+            ttsSynth.setVoice(v);
+            ttsSynth.synthesizeToFile("Oo.", null, new java.io.File(ctx.getCacheDir(), "wake.wav"), "wake");
+            Logs.d(ctx, "online voice woken up ahead: " + v.getName());
+        });
+    }
+
     /**
      * A second voice engine that only records (to files), so that the next styled line is already made when its turn
      * comes, with no wait while the first engine is busy speaking.

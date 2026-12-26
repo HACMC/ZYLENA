@@ -237,6 +237,9 @@ public class ReaderService extends AccessibilityService {
             if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || fsHidden) checkFullscreen(fp == null ? null : fp.toString());
         }
         if (type != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
+        // The reading app came up: the online voice is woken, so the first sentence does not wait for it.
+        CharSequence up = e.getPackageName();
+        if (up != null && (up.toString().equals(Prefs.lastApp(this)) || TextPrep.isFaithApp(up.toString()))) Speaker.get(this).wakeOnlineVoice();
         // Some phones are slow to tell about the unlock (or never do): an app coming up means unlocked.
         if (lockHidden) {
             android.app.KeyguardManager km = (android.app.KeyguardManager) getSystemService(KEYGUARD_SERVICE);
@@ -4789,6 +4792,7 @@ public class ReaderService extends AccessibilityService {
             return;
         }
         Logs.d(this, "shortcuts opened");
+        Speaker.get(this).wakeOnlineVoice(); // (Play is likely next: the online voice is ready for it)
         // Placed once the window is up: on the side of the button that has room, as high as the button, kept on the screen.
         f.post(() -> {
             if (fan != f || button == null) return;
