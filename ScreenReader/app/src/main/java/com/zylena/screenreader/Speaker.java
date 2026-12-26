@@ -370,6 +370,10 @@ final class Speaker {
         rangeSeen = false;
         runStartedAt = System.currentTimeMillis();
         if (!translating && !Prefs.testMode(ctx)) main.post(() -> queueAhead(runs, gen, i));
+        if (translating) main.post(() -> {
+            Object[] w = trWait;
+            if (w != null && (int) w[1] == gen && w[0] == runs && (int) w[1] == generation) translateNext(runs, gen, (int) w[2]);
+        });
         TextPrep.Seg r = runs.get(i);
         Logs.d(ctx, "speaking run " + i + "/" + runs.size() + " [" + r.lang + "] lines " + r.line + "-" + r.lastLine
                 + ": " + (r.translated ? (r.text.length() > 600 ? r.text.substring(0, 600) + "…" : r.text)
@@ -996,6 +1000,7 @@ final class Speaker {
             tts.setPitch(Prefs.pitch(ctx));
             tts.stop();
             translating = translate;
+            trWait = null;
             if (translate) {
                 translateNext(runs, gen, 0);
                 return;
@@ -1009,6 +1014,10 @@ final class Speaker {
     private volatile int queuedTo = -1;
     private volatile boolean translating; // translateNext queues each run itself, as its translation comes
     private static final int AHEAD = 3;
+    /** With Translate on: how many runs past the one being said are translated and given to the voice. */
+    private static final int TR_AHEAD = 4;
+    /** Where translating stopped to wait for the voice: {runs, gen, next run}; null when it is not waiting. */
+    private volatile Object[] trWait;
 
     /**
      * Gives the voice only a few runs ahead of the one being spoken. Handing it a whole long page at once
@@ -1185,6 +1194,15 @@ final class Speaker {
      */
     private void translateNext(List<TextPrep.Seg> runs, int gen, int i) {
         if (gen != generation || i >= runs.size()) return;
+        // Only a few runs ahead of the voice, as without Translate: going on to the end of the page at once had every paragraph's
+        // sound recorded and held, and a long chapter (79 paragraphs) ran ZYLENA out of memory and Android stopped it. Goes on
+        // when the voice gets nearer (runStarted).
+        int at = startedGen == gen ? startedRun : 0;
+        if (i > at + TR_AHEAD) {
+            trWait = new Object[]{runs, gen, i};
+            return;
+        }
+        trWait = null;
         TextPrep.Seg s = runs.get(i);
         if (inTarget(s)) { // already in the language asked for
             queueInTurn(runs, gen, i);
