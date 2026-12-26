@@ -32,6 +32,9 @@ public class FixActivity extends Activity {
     static final String EXTRA_PAGE = "page", EXTRA_AT = "at", EXTRA_LANGS = "langs";
     /** From "Words to fix": which of them (it leaves that list once fixed), and the word to start with. */
     static final String EXTRA_ITEM = "item", EXTRA_WORD = "word";
+    /** The way of saying it to start with, and whose voice says it ("m" the Bible voice). */
+    static final String EXTRA_RIGHT = "right", EXTRA_WHO = "who";
+    private String who = "";
     private long item;
     private TextView dictionary; // which part of the word is said stronger
     private final List<Integer> paraStart = new ArrayList<>(); // where each paragraph begins in text
@@ -60,6 +63,7 @@ public class FixActivity extends Activity {
         item = getIntent().getLongExtra(EXTRA_ITEM, 0);
         StringBuilder all = new StringBuilder();
         langs = getIntent().getStringArrayListExtra(EXTRA_LANGS);
+        if (getIntent().getStringExtra(EXTRA_WHO) != null) who = getIntent().getStringExtra(EXTRA_WHO);
         for (int i = 0; page != null && i < page.size(); i++) {
             paraStart.add(all.length());
             if (i == at) startAt = all.length();
@@ -162,18 +166,18 @@ public class FixActivity extends Activity {
         ideas.setTextSize(15);
         ideas.setTypeface(Theme.sans(this));
         ideas.setPadding(0, Theme.dp(this, 8), 0, 0);
-        ideas.setLineSpacing(0, 1.3f);
+        ideas.setLineSpacing(Theme.dp(this, 10), 1.2f); // (each way on its own line, far enough apart to tap)
         ideas.setMovementMethod(LinkMovementMethod.getInstance());
         ideas.setHighlightColor(Color.TRANSPARENT);
         ideas.setVisibility(View.GONE);
         col.addView(ideas);
         Button hearWord = button("▶  Hear the word", false);
         // As it is read now: with the fixes and respellings already in use.
-        hearWord.setOnClickListener(v -> Speaker.get(this).sayNow(TextPrep.withoutHalts(TextPrep.say(wrong.getText().toString(), lang())), lang()));
+        hearWord.setOnClickListener(v -> Speaker.get(this).sayNow(TextPrep.withoutHalts(TextPrep.say(wrong.getText().toString(), lang())), lang(), who));
         Button hearFix = button("▶  Hear my fix", false);
         hearFix.setOnClickListener(v -> {
             if (right.getText().toString().trim().isEmpty()) Toast.makeText(this, "Type how it should be said first, or tap an idea.", Toast.LENGTH_SHORT).show();
-            else Speaker.get(this).sayNow(right.getText().toString(), lang());
+            else hear(right.getText().toString());
         });
         col.addView(pair(hearWord, hearFix), Theme.spaced(this, 12));
         col.addView(label("Tip: write it the way it sounds, like \"Zeleena\" or \"pro-pe-ta\". It changes how the word is said everywhere."));
@@ -214,6 +218,11 @@ public class FixActivity extends Activity {
                         if (!bare(text.substring(words.get(i)[0], words.get(i)[1])).equals(first)) continue;
                         tap(i);
                         scrollTo(words.get(i)[0]);
+                        String way = getIntent().getStringExtra(EXTRA_RIGHT);
+                        if (way != null) {
+                            right.setText(way);
+                            right.setSelection(way.length());
+                        }
                         break;
                     }
                 }
@@ -362,6 +371,11 @@ public class FixActivity extends Activity {
         return langs != null && p < langs.size() ? langs.get(p) : TextPrep.FIL;
     }
 
+    /** Says it as it will be read once it is saved. */
+    private void hear(String way) {
+        Speaker.get(this).sayNow(TextPrep.tryFix(wrong.getText().toString(), way, lang()), lang(), who);
+    }
+
     /** Other ways to write the word so the voice says it another way: tap one to try it, then Hear my fix. */
     private void sayIdeas(String word) {
         String known = TextPrep.FIL.equals(lang()) ? Stress.line(word) : "";
@@ -372,11 +386,12 @@ public class FixActivity extends Activity {
             ideas.setVisibility(View.GONE);
             return;
         }
-        StringBuilder sb = new StringBuilder("Ways to say it:  ");
+        StringBuilder sb = new StringBuilder("Tap one to hear it. You can change it above, then save it:");
         List<int[]> at = new ArrayList<>();
         for (String g : got) {
-            at.add(new int[]{sb.length(), sb.length() + g.length()});
-            sb.append(g).append("    ");
+            sb.append("\n");
+            at.add(new int[]{sb.length(), sb.length() + 3 + g.length()});
+            sb.append("\u25B6  ").append(g);
         }
         SpannableString sp = new SpannableString(sb.toString());
         for (int i = 0; i < got.size(); i++) {
@@ -386,12 +401,12 @@ public class FixActivity extends Activity {
                 public void onClick(View v) {
                     right.setText(pick);
                     right.setSelection(pick.length());
-                    Speaker.get(FixActivity.this).sayNow(pick, lang()); // heard at once
+                    hear(pick); // heard at once
                 }
 
                 @Override
                 public void updateDrawState(TextPaint p) {
-                    p.setUnderlineText(true);
+                    p.setUnderlineText(false);
                 }
             }, at.get(i)[0], at.get(i)[1], Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
@@ -465,15 +480,7 @@ public class FixActivity extends Activity {
         if (never) {
             skip = (skip.trim().isEmpty() ? "" : skip.trim() + "\n") + w;
         } else {
-            // A newer fix for the same word takes the place of the older one. Changing a fixed word back
-            // ("AIR-un" to "Aaron" after "Aaron" was made "AIR-un") takes that fix away instead of adding another.
-            StringBuilder keep = new StringBuilder();
-            boolean undone = false;
-            for (String[] p : TextPrep.parseSay(say)) {
-                if (p[0].equalsIgnoreCase(r) && p[1].equalsIgnoreCase(w)) undone = true;
-                else if (!p[0].equalsIgnoreCase(w)) keep.append(p[0]).append(" = ").append(p[1]).append("\n");
-            }
-            say = undone ? keep.toString().trim() : keep + w + " = " + r;
+            say = with(say, w, r);
         }
         Prefs.setLists(this, say, skip);
         fixed = never ? null : w;
@@ -481,6 +488,26 @@ public class FixActivity extends Activity {
         Logs.d(this, never ? "fix: never read \"" + w + "\"" : "fix: \"" + w + "\" is said \"" + r + "\"");
         Toast.makeText(this, never ? "\"" + w + "\" won't be read any more." : "From now on \"" + w + "\" is said \"" + r + "\".", Toast.LENGTH_LONG).show();
         finish();
+    }
+
+    /** The list of fixes with this one in it. */
+    private static String with(String say, String w, String r) {
+        // A newer fix for the same word takes the place of the older one. Changing a fixed word back
+        // ("AIR-un" to "Aaron" after "Aaron" was made "AIR-un") takes that fix away instead of adding another.
+        StringBuilder keep = new StringBuilder();
+        boolean undone = false;
+        for (String[] p : TextPrep.parseSay(say)) {
+            if (p[0].equalsIgnoreCase(r) && p[1].equalsIgnoreCase(w)) undone = true;
+            else if (!p[0].equalsIgnoreCase(w)) keep.append(p[0]).append(" = ").append(p[1]).append("\n");
+        }
+        return undone ? keep.toString().trim() : keep + w + " = " + r;
+    }
+
+    /** A way picked in "Words to fix" is saved the same as here. */
+    static void use(android.content.Context c, String w, String r) {
+        Prefs.setLists(c, with(Prefs.sayList(c), w, r), Prefs.skipList(c));
+        Logs.d(c, "fix: \"" + w + "\" is said \"" + r + "\"");
+        Toast.makeText(c, "From now on \"" + w + "\" is said \"" + r + "\".", Toast.LENGTH_LONG).show();
     }
 
     private void countMine() {

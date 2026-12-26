@@ -403,6 +403,52 @@ aac_check() {
 }
 if ! aac_check; then RESULT=1; fi
 
+# "Words to fix": a suggested word opens its ways, a way tapped is heard, and "Use this" saves it and clears the sentence.
+words_to_fix() {
+  local step at n
+  adb logcat -c
+  adb logcat -v epoch ZYLENA:I '*:S' > "$OUT/words.txt" &
+  local WL=$!
+  adb shell am start -W -n $Z/.MainActivity --activity-clear-top --activity-single-top --ez words_test true > /dev/null 2>&1
+  sleep 5
+  for step in "isinasamo  " "i-si-na-sa-mo" "Use this"; do
+    at=""
+    for n in 1 2 3 4; do
+      adb shell uiautomator dump /sdcard/words.xml > /dev/null 2>&1
+      adb shell cat /sdcard/words.xml > "$OUT/words.xml" 2>/dev/null
+      at=$(python3 - "$OUT/words.xml" "$step" <<'PY'
+import re, sys
+s = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+for m in re.finditer(r'<node [^>]*?text="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', s):
+    if sys.argv[2] in m.group(1) and not m.group(1).startswith("\u201c"):
+        print((int(m.group(2)) + int(m.group(4))) // 2, (int(m.group(3)) + int(m.group(5))) // 2)
+        break
+PY
+)
+      [ -n "$at" ] && break
+      sleep 2
+    done
+    if [ -z "$at" ]; then
+      kill $WL
+      shot words-missing
+      echo "words to fix: FAIL (\"$step\" is not on the screen)"
+      return 1
+    fi
+    adb shell input tap $at
+    sleep 2
+    shot "words-$(echo "$step" | tr -cd 'a-zA-Z')"
+  done
+  sleep 1
+  kill $WL
+  grep -E "try:|fix:" "$OUT/words.txt" | sed 's/^/  /'
+  if ! grep -q 'try: "i-si-na-sa-mo" (Bible voice)' "$OUT/words.txt" || ! grep -q 'fix: "isinasamo" is said "i-si-na-sa-mo"' "$OUT/words.txt"; then
+    echo "words to fix: FAIL (the way was not heard or not saved)"
+    return 1
+  fi
+  echo "words to fix: PASS"
+}
+if ! words_to_fix; then RESULT=1; fi
+
 # ZYLENA's own screens, photographed so their look can be checked on a phone (shots/app-*.png). Never changes the result.
 app_screens() {
   local size W H

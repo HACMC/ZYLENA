@@ -446,6 +446,20 @@ public class TextTests {
             check("ating is from atin before ati", Stress.line("ating").startsWith("Dictionary: A-ting"), Stress.line("ating"));
             String si = String.join(" ", TextPrep.sayIdeas("propesiya", true));
             check("Fix a word offers the dictionary's stress first, without accent marks", si.startsWith("pro-pe-si-ya propesiiya") && !si.contains("\u00ED"), si);
+            // What is heard when a way is tried is what is read once it is saved, for every way offered.
+            StringBuilder off = new StringBuilder();
+            List<String[]> before = TextPrep.userSay;
+            for (String w : new String[]{"isinasamo", "iparatang", "nagkasala", "nagkaketong", "tiningnan", "pumuting", "aahon", "nangagsisi", "imahinasyon", "ilawang"}) {
+                for (String way : TextPrep.sayIdeas(w, true)) {
+                    String heard = TextPrep.tryFix(w, way, TextPrep.FIL);
+                    boolean clean = TextPrep.userSay == before;
+                    TextPrep.userSay = TextPrep.parseSay(w + " = " + way);
+                    String read = TextPrep.say(w, TextPrep.FIL);
+                    TextPrep.userSay = before;
+                    if (!clean || !heard.equals(read)) off.append(w).append(" as ").append(way).append(": heard ").append(heard).append(", read ").append(read).append("; ");
+                }
+            }
+            check("a way tried in Words to fix is heard as it will be read", off.length() == 0, off.toString());
             List<String> tc = new ArrayList<>();
             for (String[] w : Stress.toCheck("ang Panginoon ay bumangong maaga at naglalakad, sapagkat siya ay nagdalang habag", 3)) tc.add(w[0] + "=" + w[1]);
             check("Words to fix points at the less usual words, not at ones fixed before", !tc.isEmpty() && !tc.toString().contains("bumangong") && !tc.toString().contains("Panginoon"), tc.toString());

@@ -4178,7 +4178,7 @@ public class ReaderService extends AccessibilityService {
         Faults.add(this, true, "sounds wrong", d.toString());
         Logs.d(this, "MARK sounds wrong: " + near);
         String[] whole = sp.sentenceNow();
-        if (whole != null) WrongWords.add(this, app, whole[0], whole[1]); // to fix later, in "Words to fix"
+        if (whole != null) WrongWords.add(this, app, whole[0], whole[1], whole[2]); // to fix later, in "Words to fix"
         faultButton(); // (the count goes up)
         android.widget.Toast.makeText(this, "Saved in Words to fix: " + (near.length() > 60 ? near.substring(0, 60) + "\u2026" : near), android.widget.Toast.LENGTH_SHORT).show();
     }

@@ -311,12 +311,12 @@ final class TextPrep {
     private static String voiceSay(String s) {
         for (int i = 0; i < VOICE_SAY.length; i++) {
             boolean mine = false;
-            for (String[] p : userSay) if (p[0].equalsIgnoreCase(VOICE_SAY[i][0])) mine = true;
+            for (String[] p : says()) if (p[0].equalsIgnoreCase(VOICE_SAY[i][0])) mine = true;
             if (!mine) s = VOICE_SAY_P[i].matcher(s).replaceAll(java.util.regex.Matcher.quoteReplacement(VOICE_SAY[i][1]));
         }
         // "karne ng usa" (venison): the deer, not the "U.S.A." the voice made of it. Only written small, so the country stays.
         boolean mineUsa = false;
-        for (String[] p : userSay) if (p[0].equalsIgnoreCase("usa")) mineUsa = true;
+        for (String[] p : says()) if (p[0].equalsIgnoreCase("usa")) mineUsa = true;
         if (!mineUsa) s = USA_DEER.matcher(s).replaceAll("u-sa");
         return s;
     }
@@ -351,7 +351,7 @@ final class TextPrep {
         // Learnt from the owner's "nangabuksan" = "na-nga-buk-san" and "mangawala" = "ma-nga-wala": every such word (about 1,700 in the Bible).
         if (learnedAa() && (s.contains("anga") || s.contains("ANGA"))) {
             java.util.Set<String> own = new java.util.HashSet<>();
-            for (String[] p : userSay) own.add(p[0].toLowerCase(Locale.ROOT));
+            for (String[] p : says()) own.add(p[0].toLowerCase(Locale.ROOT));
             java.util.regex.Matcher m = NGA_WORD.matcher(s);
             StringBuffer sb = new StringBuffer();
             while (m.find()) {
@@ -366,7 +366,7 @@ final class TextPrep {
         }
         if (s.indexOf("aa") < 0 && s.indexOf("Aa") < 0 || !learnedAa()) return s;
         java.util.Set<String> mine = new java.util.HashSet<>();
-        for (String[] p : userSay) {
+        for (String[] p : says()) {
             mine.add(p[0].toLowerCase(Locale.ROOT));
             for (String w : p[1].toLowerCase(Locale.ROOT).split("[^\\p{L}]+")) mine.add(w);
         }
@@ -403,7 +403,7 @@ final class TextPrep {
         // A word spelled by the user ("ilawang = i-la-wang"), or built in, is said exactly as it is written: the "h" made it "ih-la-wang",
         // which the Bible voice said differently from the storyteller.
         java.util.Set<String> typed = new java.util.HashSet<>();
-        for (String[] p : userSay) typed.add(p[1].toLowerCase(Locale.ROOT));
+        for (String[] p : says()) typed.add(p[1].toLowerCase(Locale.ROOT));
         for (String[] p : VOICE_SAY) typed.add(p[1].toLowerCase(Locale.ROOT)); // (the built-in ones too, written as they are to be said)
         do {
             if (!typed.isEmpty()) {
@@ -468,14 +468,14 @@ final class TextPrep {
         if (respellNames) for (int i = 0; i < TAGALOG_SAY.length; i++) {
             // A name in My pronunciations is said the user's way, even "Moises = Moises" (as it is written): no respelling.
             boolean mine = false;
-            for (String[] p : userSay) mine |= TAGALOG_SAY_P[i].matcher(p[0]).matches() || TAGALOG_SAY_P[i].matcher(p[1]).matches();
+            for (String[] p : says()) mine |= TAGALOG_SAY_P[i].matcher(p[0]).matches() || TAGALOG_SAY_P[i].matcher(p[1]).matches();
             if (!mine) s = TAGALOG_SAY_P[i].matcher(s).replaceAll(TAGALOG_SAY[i][1]);
         }
         s = loneVowels(s); // (after the names: a lone vowel in them gets its "h", not said as the English letter)
         if (!respellSyon) return s;
         // A word the user has said how to say is left exactly so.
         java.util.Set<String> mine = new java.util.HashSet<>();
-        for (String[] p : userSay) for (String w : p[1].toLowerCase(Locale.ROOT).split("[^\\p{L}]+")) mine.add(w);
+        for (String[] p : says()) for (String w : p[1].toLowerCase(Locale.ROOT).split("[^\\p{L}]+")) mine.add(w);
         java.util.regex.Matcher m = SYON.matcher(s);
         StringBuffer sb = new StringBuffer();
         while (m.find()) {
@@ -1216,6 +1216,27 @@ final class TextPrep {
 
     /** The user's own lists: "say this word like this", and words or phrases never to read. */
     static volatile List<String[]> userSay = new ArrayList<>();
+    /** A fix being tried before it is saved, only for the thread trying it. */
+    private static final ThreadLocal<List<String[]>> TRYING = new ThreadLocal<>();
+
+    private static List<String[]> says() {
+        List<String[]> t = TRYING.get();
+        return t != null ? t : userSay;
+    }
+
+    /** What the voice would be given for this word once the fix is saved, so that what is heard first is what is read later. */
+    static String tryFix(String word, String fix, String lang) {
+        List<String[]> l = new ArrayList<>();
+        for (String[] p : userSay) if (!p[0].equalsIgnoreCase(word)) l.add(p);
+        if (!word.trim().isEmpty()) l.add(new String[]{word.trim(), fix.trim()});
+        TRYING.set(l);
+        try {
+            return withoutHalts(say(fix.trim(), lang));
+        } finally {
+            TRYING.remove();
+        }
+    }
+
     static volatile List<String> userSkip = new ArrayList<>();
 
     /** Parses "word = how to say it" lines (also "word -> say"); blank lines and lines without "=" are ignored. */
@@ -1239,7 +1260,7 @@ final class TextPrep {
             s = Pattern.compile("(?<![\\p{L}\\d])" + Pattern.quote(w) + "(?![\\p{L}\\d])", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE)
                     .matcher(s).replaceAll(" ");
         }
-        for (String[] p : userSay) {
+        for (String[] p : says()) {
             s = Pattern.compile("(?<![\\p{L}\\d])" + Pattern.quote(p[0]) + "(?![\\p{L}\\d])", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE)
                     .matcher(s).replaceAll(java.util.regex.Matcher.quoteReplacement(p[1]));
         }
@@ -1252,15 +1273,16 @@ final class TextPrep {
      * old one ("EGW = EGW Writings") was applied when the text was prepared and is not applied twice.
      */
     static String userFix(String s) {
-        if (userSkip.isEmpty() && userSay.isEmpty()) return s;
+        if (userSkip.isEmpty() && says().isEmpty()) return s;
         for (String w : userSkip) {
             s = Pattern.compile("(?<![\\p{L}\\d])" + Pattern.quote(w) + "(?![\\p{L}\\d])", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE)
                     .matcher(s).replaceAll(" ");
         }
-        for (String[] p : userSay) {
-            if (p[1].toLowerCase(Locale.ROOT).contains(p[0].toLowerCase(Locale.ROOT))) continue;
-            s = Pattern.compile("(?<![\\p{L}\\d])" + Pattern.quote(p[0]) + "(?![\\p{L}\\d])", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE)
-                    .matcher(s).replaceAll(java.util.regex.Matcher.quoteReplacement(p[1]));
+        for (String[] p : says()) {
+            Pattern whole = Pattern.compile("(?<![\\p{L}\\d])" + Pattern.quote(p[0]) + "(?![\\p{L}\\d])", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+            // (Only as a word of its own: "isinasamo = isinasamoo" can be applied again without harm, and was left out before.)
+            if (whole.matcher(p[1]).find()) continue;
+            s = whole.matcher(s).replaceAll(java.util.regex.Matcher.quoteReplacement(p[1]));
         }
         return SPACES.matcher(s).replaceAll(" ").trim();
     }

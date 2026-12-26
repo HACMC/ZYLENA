@@ -442,11 +442,17 @@ final class Speaker {
 
     /** Says a few words right now in the usual voice of that language, to try a way of saying them. Reading stays paused. */
     void sayNow(String text, String lang) {
+        sayNow(text, lang, "");
+    }
+
+    /** who: "m" in the voice that reads the Bible verses, "" in the usual one. */
+    void sayNow(String text, String lang, String who) {
         if (speaking || text == null || text.trim().isEmpty()) return;
+        Logs.d(ctx, "try: \"" + text.trim() + "\"" + ("m".equals(who) ? " (Bible voice)" : ""));
         ensureTts(() -> {
-            applyVoice(lang);
+            float p = applyVoice(lang, "m".equals(who) ? "m" : "");
             tts.setSpeechRate(rateFor(lang));
-            tts.setPitch(Prefs.pitch(ctx));
+            tts.setPitch(Prefs.pitch(ctx) * p);
             tts.speak(text.trim(), TextToSpeech.QUEUE_FLUSH, null, "try");
         });
     }
@@ -499,7 +505,7 @@ final class Speaker {
 
     /**
      * For "Words to fix": the piece being read as "Fix a word" shows it (before the fixes and respellings, so a fix matches), the
-     * part around the voice's place when it is long, and its language. Null when nothing is being read.
+     * part around the voice's place when it is long, its language, and "m" when the Bible voice reads it. Null when nothing is being read.
      */
     String[] sentenceNow() {
         List<TextPrep.Seg> rs = currentRuns;
@@ -514,7 +520,7 @@ final class Speaker {
             if (b < t.length()) b = Math.max(a, t.lastIndexOf(' ', b));
             t = t.substring(a, b).trim();
         }
-        return new String[]{t, r.lang};
+        return new String[]{t, r.lang, "m".equals(Cast.voice(r.who)) ? "m" : ""};
     }
 
     /**

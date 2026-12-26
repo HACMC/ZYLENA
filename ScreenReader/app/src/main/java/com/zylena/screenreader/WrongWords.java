@@ -24,6 +24,8 @@ final class WrongWords {
     static final class Item {
         long at;
         String app = "", text = "", lang = "";
+        /** "m": the Bible voice read it; "" the usual voice. */
+        String who = "";
     }
 
     private static File file(Context c) {
@@ -44,6 +46,7 @@ final class WrongWords {
                 it.app = o.optString("app");
                 it.text = o.optString("text");
                 it.lang = o.optString("lang");
+                it.who = o.optString("who");
                 out.add(it);
             }
         } catch (Exception e) {
@@ -52,7 +55,7 @@ final class WrongWords {
         return out;
     }
 
-    static synchronized void add(Context c, String app, String text, String lang) {
+    static synchronized void add(Context c, String app, String text, String lang, String who) {
         if (text == null || text.trim().isEmpty()) return;
         List<Item> l = all(c);
         for (Item x : l) if (x.text.equals(text.trim())) return; // marked twice
@@ -62,6 +65,7 @@ final class WrongWords {
         it.app = app == null ? "" : app;
         it.text = text.trim();
         it.lang = lang == null ? "" : lang;
+        it.who = who == null ? "" : who;
         l.add(0, it);
         while (l.size() > MAX) l.remove(l.size() - 1);
         save(c, l);
@@ -87,7 +91,7 @@ final class WrongWords {
     private static void save(Context c, List<Item> l) {
         try {
             JSONArray a = new JSONArray();
-            for (Item x : l) a.put(new JSONObject().put("at", x.at).put("app", x.app).put("text", x.text).put("lang", x.lang));
+            for (Item x : l) a.put(new JSONObject().put("at", x.at).put("app", x.app).put("text", x.text).put("lang", x.lang).put("who", x.who));
             // Written beside it first, so a phone switched off half way never leaves half a list.
             File f = file(c), t = new File(f.getPath() + ".new");
             Files.write(t.toPath(), a.toString().getBytes(StandardCharsets.UTF_8));

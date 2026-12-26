@@ -142,6 +142,13 @@ public class MainActivity extends Activity {
                 new Thread(() -> Logs.t(app, "aac test: " + Audio.selfTest(app)), "zylena-aac-test").start();
             }
         }
+        if (in != null && in.getBooleanExtra("words_test", false)) {
+            in.removeExtra("words_test");
+            if (Prefs.testMode(this)) {
+                WrongWords.add(this, "Test", "isinasamo ko sa iyo na huwag mong iparatang ang kasalanan sa amin", TextPrep.FIL, "m");
+                startActivity(new Intent(this, WrongWordsActivity.class));
+            }
+        }
         if (in != null && in.getBooleanExtra("play_sample", false)) {
             in.removeExtra("play_sample");
             if (Prefs.testMode(this)) Speaker.get(this).speakText(SAMPLE);
