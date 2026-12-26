@@ -174,6 +174,47 @@ final class TextPrep {
         }
     }
 
+    /**
+     * Settings, "Bible names the Spanish way" (a test, off unless switched on): every name of Ang Biblia that the Tagalog voice may
+     * say the English way, respelled the way it is said in church (words/bible_names.txt: "Jacob" Hakob, "Ezechias" Ezekias,
+     * "Bethlehem" Betlehem). A name the user fixed, or wrote as it is, is left their way.
+     */
+    static volatile boolean spanishNamesOn;
+    static volatile java.util.Map<String, String> nameSay;
+    private static final Pattern CAP_WORD = Pattern.compile("(?<![\\p{L}'\u2019-])\\p{Lu}\\p{Ll}+(?:-\\p{L}+)*(?![\\p{L}])");
+
+    static void loadNames(java.io.InputStream in) throws java.io.IOException {
+        java.util.Map<String, String> m = new java.util.HashMap<>(2500);
+        try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = r.readLine()) != null) {
+                int t = line.indexOf('\t');
+                if (t > 0 && !line.startsWith("#")) m.put(line.substring(0, t), line.substring(t + 1).trim());
+            }
+        }
+        nameSay = m;
+    }
+
+    static String spanishNames(String s) {
+        java.util.Map<String, String> m = nameSay;
+        if (m == null || m.isEmpty()) return s;
+        java.util.regex.Matcher x = CAP_WORD.matcher(s);
+        if (!x.find()) return s;
+        java.util.Set<String> mine = new java.util.HashSet<>();
+        for (String[] p : says()) {
+            mine.add(p[0].toLowerCase(Locale.ROOT));
+            mine.add(p[1].toLowerCase(Locale.ROOT));
+        }
+        StringBuffer sb = new StringBuffer();
+        do {
+            String w = x.group(), r = m.get(w);
+            if (r == null || mine.contains(w.toLowerCase(Locale.ROOT))) continue;
+            x.appendReplacement(sb, java.util.regex.Matcher.quoteReplacement(r));
+        } while (x.find());
+        x.appendTail(sb);
+        return sb.toString();
+    }
+
     /** "-syon" is said "-shon" (liksyon = lik-SHON); the Tagalog voice says "lik-si-yon". */
     private static final Pattern SYON = Pattern.compile("(?<=\\p{L})([sS])([yY])([oO][nN])(?=g?\\b|es\\b)");
 
@@ -464,6 +505,7 @@ final class TextPrep {
             s = modernTagalog(s);
             s = voiceSay(s); // a word the contraction gave back ("gayo'y" is "gayon ay") is said as it is said anywhere else
         }
+        if (spanishNamesOn) s = spanishNames(s);
         s = learnedSplits(s);
         if (respellNames) for (int i = 0; i < TAGALOG_SAY.length; i++) {
             // A name in My pronunciations is said the user's way, even "Moises = Moises" (as it is written): no respelling.

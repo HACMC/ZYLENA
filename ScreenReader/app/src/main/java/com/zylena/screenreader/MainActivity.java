@@ -29,6 +29,8 @@ import java.util.Locale;
  * laid out like a regular Android settings app.
  */
 public class MainActivity extends Activity {
+    /** For "Hear Bible names": common names the voice says the English way. */
+    static final String NAMES_SAMPLE = "Si Jacob at si Benjamin, si Ezechias at si Achab, at si Josaphat ay nagsiparoon sa Bethlehem, sa Jerico at sa Sichem.";
     private static final String SAMPLE = "Hi! I'm Zylena. Kumusta ka? Ready na akong basahin ang screen mo. "
             + "You can read in English, sa Tagalog, o kahit Taglish.";
 
@@ -702,6 +704,11 @@ public class MainActivity extends Activity {
                 "pages_english", true));
         Ui.add(how, flagRow(R.drawable.ic_translate, "Bible names the Tagalog way", "The Tagalog voice says \"Jesus\" as \"Hesus\" and \"Jerusalem\" as \"Herusalem\".",
                 "respell_names", true));
+        Ui.add(how, flagRow(R.drawable.ic_book, "Bible names the Spanish way (test)", "All 1,715 Bible names the voice may say the English way: Jacob is said "
+                + "\"Hakob\", Ezechias \"Ezekias\", Bethlehem \"Betlehem\". A name you fixed stays your way. Off: only the names above.",
+                "bible_names_es", false));
+        Ui.add(how, Ui.nav(this, R.drawable.ic_book, "Hear Bible names", "Listen, switch the row above on or off, and listen again",
+                () -> Speaker.get(this).sayNow(TextPrep.withoutHalts(TextPrep.say(NAMES_SAMPLE, TextPrep.FIL)), TextPrep.FIL)).view);
         Ui.add(how, flagRow(R.drawable.ic_translate, "Old Tagalog said the modern way", "\"Siya'y\", \"sapagka't\" and \"Dios\" are said \"siya ay\", \"sapagkat\" and \"Diyos\": the apostrophes make the voice stop and sound halting. Off: as printed.",
                 "modern_spelling", true));
         Ui.add(how, flagRow(R.drawable.ic_translate, "Say -syon as -shon", "The Tagalog voice says \"leksyon\" as \"lek-shon\". Off: as the voice reads it, \"lek-si-yon\".",

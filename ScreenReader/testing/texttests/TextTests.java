@@ -460,6 +460,24 @@ public class TextTests {
                 }
             }
             check("a way tried in Words to fix is heard as it will be read", off.length() == 0, off.toString());
+            // "Bible names the Spanish way": only when on; a name the user wrote their way stays so; Jose keeps its built-in way.
+            try {
+                TextPrep.loadNames(new java.io.FileInputStream("app/src/main/assets/words/bible_names.txt"));
+            } catch (java.io.IOException ex) {
+                check("the Bible names can be read", false, ex.toString());
+            }
+            String nm = "Si Jacob at si Ezechias ay nasa Bethlehem-juda, at si Jose at si Moises, sa Herusalem; ang Cristong buhay.";
+            String nOff = TextPrep.sayTagalog(nm);
+            TextPrep.spanishNamesOn = true;
+            String nOn = TextPrep.sayTagalog(nm);
+            List<String[]> keep = TextPrep.userSay;
+            TextPrep.userSay = TextPrep.parseSay("Jacob = Jacob");
+            String nMine = TextPrep.sayTagalog(nm);
+            TextPrep.userSay = keep;
+            TextPrep.spanishNamesOn = false;
+            check("Bible names the Spanish way: off as before; on Hakob, Ezekias, Betlehem-huda, Kristong; Jose and Moises as before; my own way kept",
+                    nOff.contains("Jacob") && nOff.contains("Ezechias") && nOn.contains("Si Hakob at si Ezekias ay nasa Betlehem-huda") && nOn.contains("Ho-seh")
+                            && nOn.contains("si Moises,") && nOn.contains("Kristong") && nMine.contains("Si Jacob at si Ezekias"), nOff + " | " + nOn + " | " + nMine);
             List<String> tc = new ArrayList<>();
             for (String[] w : Stress.toCheck("ang Panginoon ay bumangong maaga at naglalakad, sapagkat siya ay nagdalang habag", 3)) tc.add(w[0] + "=" + w[1]);
             check("Words to fix points at the less usual words, not at ones fixed before", !tc.isEmpty() && !tc.toString().contains("bumangong") && !tc.toString().contains("Panginoon"), tc.toString());

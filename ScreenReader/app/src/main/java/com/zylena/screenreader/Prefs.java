@@ -459,6 +459,15 @@ final class Prefs {
         TextPrep.feelOn = flag(c, "feel_voices", true);
         TextPrep.moodMode = sp(c).getString("mood", "auto");
         TextPrep.respellNames = flag(c, "respell_names", true);
+        TextPrep.spanishNamesOn = flag(c, "bible_names_es", false);
+        if (TextPrep.spanishNamesOn && TextPrep.nameSay == null) {
+            try (java.io.InputStream in = c.getAssets().open("words/bible_names.txt")) {
+                TextPrep.loadNames(in);
+                Logs.d(c, "Bible names the Spanish way: " + TextPrep.nameSay.size() + " names");
+            } catch (Exception e) {
+                Logs.d(c, "the Bible names could not be read: " + e);
+            }
+        }
         TextPrep.respellSyon = flag(c, "respell_syon", true);
         TextPrep.learnFixes = flag(c, "learn_fixes", true);
         java.util.Set<String> gone = new java.util.HashSet<>();
