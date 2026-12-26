@@ -706,8 +706,8 @@ public class MainActivity extends Activity {
                 "respell_names", true));
         Ui.add(how, flagRow(R.drawable.ic_book, "Every Bible name the Tagalog way", "In a Bible, EGW Writings or Sabbath School: letters Tagalog does not "
                 + "say as written: Ezechias is said \"Ezekias\", Bethlehem \"Betlehem\", Josaphat \"Josafat\"; Hezekiah becomes Ezechias. J stays J (Jericho). "
-                + "Stories in other apps keep their names. A name you fixed stays your way.",
-                "bible_names_es", true));
+                + "Stories in other apps keep their names. A name you fixed stays your way. Off unless you switch it on.",
+                "bible_names_es", false));
         Ui.add(how, Ui.nav(this, R.drawable.ic_book, "Hear Bible names", "Listen, switch the row above on or off, and listen again",
                 () -> {
                     TextPrep.NAMES_ANYWHERE.set(true);

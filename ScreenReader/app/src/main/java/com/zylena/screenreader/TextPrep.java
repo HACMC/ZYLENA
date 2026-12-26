@@ -180,7 +180,7 @@ final class TextPrep {
      * ("Jericho", "Hezekiah") is first made the name Ang Biblia has ("Jerico", "Ezechias"). Only in a religious app (a Bible, EGW
      * Writings, Sabbath School): a story's "Jacob" stays Jacob.
      */
-    static volatile boolean spanishNamesOn = true;
+    static volatile boolean spanishNamesOn;
     static volatile java.util.Map<String, String> nameSay, nameEnglish;
     /** For "Hear Bible names" in Settings, where no religious app is being read. */
     static final ThreadLocal<Boolean> NAMES_ANYWHERE = new ThreadLocal<>();
