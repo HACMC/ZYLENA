@@ -701,13 +701,6 @@ public class MainActivity extends Activity {
                 "respell_syon", true));
         Ui.add(how, flagRow(R.drawable.ic_tune, "Learn from my fixes", "What you fix teaches the reader: a word you split like \"bula-an\" has the same done to other uncommon words with a double a. Off: only the words you fixed.",
                 "learn_fixes", true));
-        Ui.add(how, flagRow(R.drawable.ic_book, "Say words by the dictionary (test)", "Your usual voice, told which part of a Tagalog word is strong (\"panag\u00EDnip\"). Your own fixes, names and everyday words are left alone. Off: as before.",
-                "say_dictionary", false));
-        Ui.add(how, Ui.nav(this, R.drawable.ic_translate, "Hear the test words", "Taro and night, pipe and sugarcane, whistle and seven: does each pair sound different?", () -> {
-            Speaker sp = Speaker.get(this);
-            if (sp.isSpeaking()) sp.pause();
-            sp.sayNow("g\u00E1bi. gab\u00ED. t\u00FAbo. tub\u00F3. p\u00EDto. pit\u00F3.", TextPrep.FIL);
-        }).view);
         col.addView(how);
         return col;
     }

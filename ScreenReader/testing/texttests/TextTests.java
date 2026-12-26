@@ -445,7 +445,7 @@ public class TextTests {
                             + " | Dictionary: ma-A-ga | Fixed already: ka-ti |  |  | Fixed already: kondis-yon"), st);
             check("ating is from atin before ati", Stress.line("ating").startsWith("Dictionary: A-ting"), Stress.line("ating"));
             String si = String.join(" ", TextPrep.sayIdeas("propesiya", true));
-            check("Fix a word offers the dictionary's stress first", si.startsWith("pro-pe-si-ya propes\u00EDya propesiiya"), si);
+            check("Fix a word offers the dictionary's stress first, without accent marks", si.startsWith("pro-pe-si-ya propesiiya") && !si.contains("\u00ED"), si);
             List<String> tc = new ArrayList<>();
             for (String[] w : Stress.toCheck("ang Panginoon ay bumangong maaga at naglalakad, sapagkat siya ay nagdalang habag", 3)) tc.add(w[0] + "=" + w[1]);
             check("Words to fix points at the less usual words, not at ones fixed before", !tc.isEmpty() && !tc.toString().contains("bumangong") && !tc.toString().contains("Panginoon"), tc.toString());
@@ -454,20 +454,6 @@ public class TextTests {
             String ac = TextPrep.say("Ang propesiya ay totoo.", TextPrep.FIL);
             TextPrep.userSay = wasSay;
             check("a fix with an accent mark reaches the voice as written", ac.contains("Ang propes\u00EDya ay"), ac);
-            String text = "Ang kaibigan at panaginip ng propesiya ay nasa langit; bumangong maaga si Moises, bukas ng gabi.";
-            String off = TextPrep.say(text, TextPrep.FIL);
-            TextPrep.dictionary = true;
-            String on = TextPrep.say(text, TextPrep.FIL), en = TextPrep.say("The panaginip of wisdom.", TextPrep.EN);
-            List<String[]> own = TextPrep.userSay;
-            TextPrep.userSay = TextPrep.parseSay("kaibigan = kaibi-gan");
-            String mineWins = TextPrep.say(text, TextPrep.FIL);
-            TextPrep.userSay = own;
-            TextPrep.dictionary = false;
-            check("the dictionary is off by default: nothing marked", off.contains("kaibigan at panaginip"), off);
-            check("dictionary on: the less usual words marked; fixes, names, everyday words and words with two ways left alone",
-                    on.contains("kaib\u00EDgan at panag\u00EDnip") && on.contains("pro-pe-si-ya") && on.contains("langit;") && on.contains("bu-ma-ngon-nang") && on.contains("Moises, bukas ng gabi")
-                            && en.contains("panaginip"), on + " / " + en);
-            check("dictionary on: the user's own fix wins", mineWins.contains("kaibi-gan"), mineWins);
             String n1 = TextPrep.say("Sa gayo\u2019y kinuha ang Panginoo\u2019y ang bayan, at ang baya\u2019y nagpuri.", TextPrep.FIL);
             check("contraction: the n comes back (gayo'y, Panginoo'y, bayan'y)", n1.contains("ga-yon ay") && n1.contains("Panginoon ay") && n1.contains("bayan ay") && !n1.contains("gayo ay"), n1);
             String n2 = TextPrep.say("Siya\u2019y umalis, at ako\u2019y sumunod; ito\u2019y totoo.", TextPrep.FIL);
