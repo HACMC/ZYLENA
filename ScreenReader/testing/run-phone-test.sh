@@ -19,6 +19,9 @@ adb shell settings put global transition_animation_scale 1
 adb shell settings put global animator_duration_scale 1
 # A slow virtual phone sometimes says "System UI isn't responding"; that box would be read instead of the lesson.
 adb shell settings put global hide_error_dialogs 1 || true
+# The screen never goes off by itself: ZYLENA hides its button on a locked phone, and the taps would hit nothing.
+adb shell svc power stayon true || true
+adb shell settings put system screen_off_timeout 1800000 || true
 # Let the phone finish starting up before anything is measured.
 sleep 20
 
@@ -48,6 +51,13 @@ adb shell settings put secure accessibility_enabled 1
 LOGF="$OUT/logcat.txt" # the log being watched
 lines() { wc -l < "$LOGF"; }
 focus() { adb shell dumpsys window | grep -m1 mCurrentFocus; }
+# When a tap gets no answer: what ZYLENA did last ($1: its log), whether the phone is locked or asleep, and the windows on top.
+why_no_answer() {
+  echo "  ZYLENA's last lines:"; tail -25 "$1" | sed 's/^/    /'
+  echo "  the phone:"; adb shell dumpsys power 2>/dev/null | grep -E "mWakefulness=" | head -2 | sed 's/^/    /'
+  adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|mFocusedApp|mDreamingLockscreen|isKeyguardShowing|KeyguardShowing" | head -8 | sed 's/^/    /'
+  echo "  windows on top:"; adb shell dumpsys window windows 2>/dev/null | grep -E "Window #|mFrame=|mViewVisibility|touchable" | head -40 | sed 's/^/    /'
+}
 # Makes sure the practice lesson is what's on screen (no system box or other app in front).
 ensure_front() {
   for k in 1 2 3 4 5 6; do
@@ -121,6 +131,7 @@ press() {
     ensure_front
   done
   echo "ZYLENA's button never answered"
+  why_no_answer "$LOGF"
 }
 # Starts reading; if the lesson wasn't really in front yet (a slow first start), the scan stops at once: try again.
 start_reading() {
@@ -254,6 +265,8 @@ that_was_wrong() {
   if [ -z "$WR" ]; then
     kill $WL
     echo "that was wrong: FAIL (the menu with That was wrong never opened)"
+    why_no_answer "$OUT/wrong.txt"
+    shot wrong-no-menu
     return 1
   fi
   # The tap can be lost while ZYLENA moves the page into place for the paragraph just started (its own swipe takes
