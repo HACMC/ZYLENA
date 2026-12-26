@@ -154,15 +154,15 @@ final class TextPrep {
     }
 
     /**
-     * Bible names in Tagalog text follow the Spanish way of saying J and C: "Jesu-Cristo" is "Hesu Kristo",
-     * "Juan" is "Huwan". The phone's Tagalog voice says them the English way, so they are respelled.
+     * The Bible names Filipinos say the Spanish way: "Jesu-Cristo" is "Hesu Kristo", "Juan" is "Huwan". The phone's Tagalog voice
+     * says them the English way, so they are respelled.
      */
     private static final String[][] TAGALOG_SAY = {
             {"Jesu-?Cristo|Hesu-?Kristo|Jesucristo|Hesukristo", "Hesu Kristo"},
             {"Jesus|Jesús", "Hesus"}, {"Cristo", "Kristo"}, {"Juan", "Huwan"}, {"Jose|José", "Ho-seh"},
-            {"Jerusalem|Jerusalen", "Herusalem"}, {"Jeremias|Jeremías", "Heremias"}, {"Josue|Josué", "Hosue"},
-            {"Juda", "Huda"}, {"Judas", "Hudas"}, {"Judea", "Hudea"}, {"Jordan|Jordán", "Hordan"},
-            {"Jehova|Jehová", "Hehoba"}, {"Santiago", "Santiyago"}};
+            {"Judas", "Hudas"}, {"Santiago", "Santiyago"}};
+    // (Only the names Filipinos say with an "h". Jericho, Jerusalem, Jordan, Juda, Josue, Jeremias and Jehova keep their "j": "Heriko"
+    // was wrong (the owner).)
     // (Jose written apart with an "h" on its last "e": "Hose" and "Ho-se" were said "Hos" (the owner). Other names are left
     // as they are written: the voice says most of them well, and a respelling made Moises sound wrong (the owner: "don't
     // change a name that is already good"). A name it says badly is fixed in My pronunciations.)
@@ -175,29 +175,35 @@ final class TextPrep {
     }
 
     /**
-     * Settings, "Bible names the Spanish way" (a test, off unless switched on): every name of Ang Biblia that the Tagalog voice may
-     * say the English way, respelled the way it is said in church (words/bible_names.txt: "Jacob" Hakob, "Ezechias" Ezekias,
-     * "Bethlehem" Betlehem). A name the user fixed, or wrote as it is, is left their way.
+     * Settings, "Every Bible name the Tagalog way": a name of Ang Biblia written with letters Tagalog does not say as written, respelled
+     * (words/bible_names.txt: "Ezechias" Ezekias, "Bethlehem" Betlehem, "Josaphat" Josafat); "j" and "c" stay, as Filipinos say them. A name the user fixed, or wrote as it is, is left their way. An English name a translation kept
+     * ("Jericho", "Hezekiah") is first made the name Ang Biblia has ("Jerico", "Ezechias"). Only in a religious app (a Bible, EGW
+     * Writings, Sabbath School): a story's "Jacob" stays Jacob.
      */
-    static volatile boolean spanishNamesOn;
-    static volatile java.util.Map<String, String> nameSay;
+    static volatile boolean spanishNamesOn = true;
+    static volatile java.util.Map<String, String> nameSay, nameEnglish;
+    /** For "Hear Bible names" in Settings, where no religious app is being read. */
+    static final ThreadLocal<Boolean> NAMES_ANYWHERE = new ThreadLocal<>();
     private static final Pattern CAP_WORD = Pattern.compile("(?<![\\p{L}'\u2019-])\\p{Lu}\\p{Ll}+(?:-\\p{L}+)*(?![\\p{L}])");
 
     static void loadNames(java.io.InputStream in) throws java.io.IOException {
-        java.util.Map<String, String> m = new java.util.HashMap<>(2500);
+        java.util.Map<String, String> m = new java.util.HashMap<>(2500), en = new java.util.HashMap<>(2000);
         try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8))) {
             String line;
             while ((line = r.readLine()) != null) {
                 int t = line.indexOf('\t');
-                if (t > 0 && !line.startsWith("#")) m.put(line.substring(0, t), line.substring(t + 1).trim());
+                if (t <= 0 || line.startsWith("#")) continue;
+                if (line.startsWith("=")) en.put(line.substring(1, t), line.substring(t + 1).trim());
+                else m.put(line.substring(0, t), line.substring(t + 1).trim());
             }
         }
+        nameEnglish = en;
         nameSay = m;
     }
 
     static String spanishNames(String s) {
-        java.util.Map<String, String> m = nameSay;
-        if (m == null || m.isEmpty()) return s;
+        java.util.Map<String, String> m = nameSay, en = nameEnglish;
+        if (m == null || m.isEmpty() || en == null || !faithApp && NAMES_ANYWHERE.get() == null) return s;
         java.util.regex.Matcher x = CAP_WORD.matcher(s);
         if (!x.find()) return s;
         java.util.Set<String> mine = new java.util.HashSet<>();
@@ -207,8 +213,11 @@ final class TextPrep {
         }
         StringBuffer sb = new StringBuffer();
         do {
-            String w = x.group(), r = m.get(w);
-            if (r == null || mine.contains(w.toLowerCase(Locale.ROOT))) continue;
+            String w = x.group();
+            if (mine.contains(w.toLowerCase(Locale.ROOT))) continue;
+            String tl = en.get(w), r = m.get(tl != null ? tl : w);
+            if (r == null) r = tl; // ("Joseph" is "Jose", which the built-in names say "Ho-seh")
+            if (r == null || tl != null && mine.contains(tl.toLowerCase(Locale.ROOT))) continue;
             x.appendReplacement(sb, java.util.regex.Matcher.quoteReplacement(r));
         } while (x.find());
         x.appendTail(sb);

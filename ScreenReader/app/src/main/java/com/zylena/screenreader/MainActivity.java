@@ -30,7 +30,7 @@ import java.util.Locale;
  */
 public class MainActivity extends Activity {
     /** For "Hear Bible names": common names the voice says the English way. */
-    static final String NAMES_SAMPLE = "Si Jacob at si Benjamin, si Ezechias at si Achab, at si Josaphat ay nagsiparoon sa Bethlehem, sa Jerico at sa Sichem.";
+    static final String NAMES_SAMPLE = "Si Jacob at si Benjamin, si Hezekiah at si Ahab, at si Josaphat ay nagsiparoon sa Bethlehem, sa Jericho at sa Sichem.";
     private static final String SAMPLE = "Hi! I'm Zylena. Kumusta ka? Ready na akong basahin ang screen mo. "
             + "You can read in English, sa Tagalog, o kahit Taglish.";
 
@@ -702,13 +702,21 @@ public class MainActivity extends Activity {
                 "say_years", true));
         Ui.add(how, flagRow(R.drawable.ic_book, "Page numbers in English", "In a Tagalog text, \"pahina 254\" is read \"pahina two fifty-four\".",
                 "pages_english", true));
-        Ui.add(how, flagRow(R.drawable.ic_translate, "Bible names the Tagalog way", "The Tagalog voice says \"Jesus\" as \"Hesus\" and \"Jerusalem\" as \"Herusalem\".",
+        Ui.add(how, flagRow(R.drawable.ic_translate, "Bible names the Tagalog way", "The Tagalog voice says \"Jesus\" as \"Hesus\" and \"Juan\" as \"Huwan\".",
                 "respell_names", true));
-        Ui.add(how, flagRow(R.drawable.ic_book, "Bible names the Spanish way (test)", "All 1,715 Bible names the voice may say the English way: Jacob is said "
-                + "\"Hakob\", Ezechias \"Ezekias\", Bethlehem \"Betlehem\". A name you fixed stays your way. Off: only the names above.",
-                "bible_names_es", false));
+        Ui.add(how, flagRow(R.drawable.ic_book, "Every Bible name the Tagalog way", "In a Bible, EGW Writings or Sabbath School: letters Tagalog does not "
+                + "say as written: Ezechias is said \"Ezekias\", Bethlehem \"Betlehem\", Josaphat \"Josafat\"; Hezekiah becomes Ezechias. J stays J (Jericho). "
+                + "Stories in other apps keep their names. A name you fixed stays your way.",
+                "bible_names_es", true));
         Ui.add(how, Ui.nav(this, R.drawable.ic_book, "Hear Bible names", "Listen, switch the row above on or off, and listen again",
-                () -> Speaker.get(this).sayNow(TextPrep.withoutHalts(TextPrep.say(NAMES_SAMPLE, TextPrep.FIL)), TextPrep.FIL)).view);
+                () -> {
+                    TextPrep.NAMES_ANYWHERE.set(true);
+                    try {
+                        Speaker.get(this).sayNow(TextPrep.withoutHalts(TextPrep.say(NAMES_SAMPLE, TextPrep.FIL)), TextPrep.FIL);
+                    } finally {
+                        TextPrep.NAMES_ANYWHERE.remove();
+                    }
+                }).view);
         Ui.add(how, flagRow(R.drawable.ic_translate, "Old Tagalog said the modern way", "\"Siya'y\", \"sapagka't\" and \"Dios\" are said \"siya ay\", \"sapagkat\" and \"Diyos\": the apostrophes make the voice stop and sound halting. Off: as printed.",
                 "modern_spelling", true));
         Ui.add(how, flagRow(R.drawable.ic_translate, "Say -syon as -shon", "The Tagalog voice says \"leksyon\" as \"lek-shon\". Off: as the voice reads it, \"lek-si-yon\".",

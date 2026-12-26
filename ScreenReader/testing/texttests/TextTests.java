@@ -466,18 +466,27 @@ public class TextTests {
             } catch (java.io.IOException ex) {
                 check("the Bible names can be read", false, ex.toString());
             }
-            String nm = "Si Jacob at si Ezechias ay nasa Bethlehem-juda, at si Jose at si Moises, sa Herusalem; ang Cristong buhay.";
+            String nm = "Si Jacob at si Ezechias ay nasa Bethlehem-juda, at si Jose at si Moises, sa Jerusalem; ang Raquel ay buhay.";
+            TextPrep.spanishNamesOn = false;
             String nOff = TextPrep.sayTagalog(nm);
             TextPrep.spanishNamesOn = true;
+            boolean wasFaith = TextPrep.faithApp;
+            TextPrep.faithApp = false;
+            String nStory = TextPrep.sayTagalog(nm + " Si Jericho ay umalis.");
+            TextPrep.faithApp = true;
+            String nEn = TextPrep.sayTagalog("Nang dumating si Hezekiah sa Jericho, nakita ni Joseph si Moses at ang mga Philistines.");
             String nOn = TextPrep.sayTagalog(nm);
             List<String[]> keep = TextPrep.userSay;
             TextPrep.userSay = TextPrep.parseSay("Jacob = Jacob");
             String nMine = TextPrep.sayTagalog(nm);
             TextPrep.userSay = keep;
-            TextPrep.spanishNamesOn = false;
-            check("Bible names the Spanish way: off as before; on Hakob, Ezekias, Betlehem-huda, Kristong; Jose and Moises as before; my own way kept",
-                    nOff.contains("Jacob") && nOff.contains("Ezechias") && nOn.contains("Si Hakob at si Ezekias ay nasa Betlehem-huda") && nOn.contains("Ho-seh")
-                            && nOn.contains("si Moises,") && nOn.contains("Kristong") && nMine.contains("Si Jacob at si Ezekias"), nOff + " | " + nOn + " | " + nMine);
+            TextPrep.faithApp = wasFaith;
+            check("English Bible names a translation kept are said as in Ang Biblia, J kept (Jericho is Jerico, not Heriko); not in a story app",
+                    nEn.contains("si Ezekias sa Jerico") && nEn.contains("ni Ho-seh si Moises") && nEn.contains("Filisteo") && nStory.contains("Jacob")
+                            && nStory.contains("Si Jericho"), nEn + " | " + nStory);
+            check("Bible names the Spanish way: off as before; on Ezekias, Betlehem-juda, Jacob kept, Kristong; Jose and Moises as before; my own way kept",
+                    nOff.contains("Jacob") && nOff.contains("Ezechias") && nOn.contains("Si Jacob at si Ezekias ay nasa Betlehem-juda") && nOn.contains("Ho-seh")
+                            && nOn.contains("si Moises,") && nOn.contains("Rakel") && nOn.contains("sa Jerusalem;") && nMine.contains("Si Jacob at si Ezekias"), nOff + " | " + nOn + " | " + nMine);
             List<String> tc = new ArrayList<>();
             for (String[] w : Stress.toCheck("ang Panginoon ay bumangong maaga at naglalakad, sapagkat siya ay nagdalang habag", 3)) tc.add(w[0] + "=" + w[1]);
             check("Words to fix points at the less usual words, not at ones fixed before", !tc.isEmpty() && !tc.toString().contains("bumangong") && !tc.toString().contains("Panginoon"), tc.toString());
@@ -500,7 +509,7 @@ public class TextTests {
                     && bn.contains("ni Jose at si Juda;") && bn.contains("Joseph Bates") && bn.contains("John Wesley") && bn.contains("ni Juan."), bn);
             String jo = TextPrep.sayTagalog("Si Jose at si Moises, ni Josue; sabi ni Noe.");
             check("Jose is said in two syllables with its e (Ho-seh, not Hose said 'Hos'); Moises and Noe left as written (the owner: plain Moises is good)",
-                    jo.contains("Si Ho-seh at") && jo.contains("si Moises,") && jo.contains("Hosue") && jo.contains("Noe."), jo);
+                    jo.contains("Si Ho-seh at") && jo.contains("si Moises,") && jo.contains("Josue") && jo.contains("Noe."), jo);
             List<String[]> was = TextPrep.userSay;
             List<String[]> mine = new ArrayList<>();
             mine.add(new String[]{"ilawang", "i-la-wang"});

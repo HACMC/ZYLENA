@@ -459,7 +459,7 @@ final class Prefs {
         TextPrep.feelOn = flag(c, "feel_voices", true);
         TextPrep.moodMode = sp(c).getString("mood", "auto");
         TextPrep.respellNames = flag(c, "respell_names", true);
-        TextPrep.spanishNamesOn = flag(c, "bible_names_es", false);
+        TextPrep.spanishNamesOn = flag(c, "bible_names_es", true);
         if (TextPrep.spanishNamesOn && TextPrep.nameSay == null) {
             try (java.io.InputStream in = c.getAssets().open("words/bible_names.txt")) {
                 TextPrep.loadNames(in);
