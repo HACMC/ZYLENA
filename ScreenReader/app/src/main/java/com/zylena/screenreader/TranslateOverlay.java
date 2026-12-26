@@ -108,10 +108,15 @@ final class TranslateOverlay {
 
     /** Off for now (the page is being scanned: the boxes would hide the page from the scan); resume() puts it back. */
     void pause() {
+        pause("the page is scanned");
+    }
+
+    /** Off for now, while something else is done (why: for the log); resume() puts it back. */
+    void pause(String why) {
         if (layer == null) return;
         off();
         paused = true;
-        Logs.d(svc, "show translation: paused while the page is scanned");
+        Logs.d(svc, "show translation: paused while " + why);
     }
 
     /** Back on after pause(), if the same app is still in front. True when it came back. */

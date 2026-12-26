@@ -3668,6 +3668,11 @@ public class ReaderService extends AccessibilityService {
         raise(button);
     }
 
+    /** Fix a word closed: the shown translation comes back, once the page is in front again. */
+    void fixClosed() {
+        main.postDelayed(this::translationBack, 600);
+    }
+
     /** The shown translation, paused for the scan, comes back, with the reading's outline and the button above it. */
     private void translationBack() {
         if (overlay == null || !overlay.resume()) return;
@@ -4023,6 +4028,8 @@ public class ReaderService extends AccessibilityService {
         java.util.ArrayList<String> langs = sp.pageLangs();
         if (sp.isSpeaking()) sp.pause();
         main.removeCallbacks(earlyTurn);
+        // The shown translation is taken away while a word is fixed (it covered the page and the fix box), and comes back after.
+        if (overlay != null) overlay.pause("a word is fixed");
         startActivity(new android.content.Intent(this, FixActivity.class)
                 .putStringArrayListExtra(FixActivity.EXTRA_PAGE, page)
                 .putExtra(FixActivity.EXTRA_AT, at)

@@ -319,6 +319,20 @@ show_translation() {
   adb logcat -c
   adb logcat -v epoch ZYLENA:I '*:S' > "$OUT/showtr.txt" &
   TL=$!
+  # Taps a shortcut by its name in the menu ("showtr", "fix").
+  open_item() {
+    for n in 0 1 2; do
+      local from
+      from=$(grep -c "" "$OUT/showtr.txt")
+      adb shell input tap "$BX" "$BY"
+      for ((w = 0; w < 8; w++)); do
+        sleep 1
+        at=$(tail -n +"$((from + 1))" "$OUT/showtr.txt" | grep -o "TEST fan $1 at [0-9]*,[0-9]*" | tail -1 | awk '{print $5}')
+        [ -n "$at" ] && { adb shell input tap "${at%,*}" "${at#*,}"; return 0; }
+      done
+    done
+    return 1
+  }
   open_showtr() {
     for n in 0 1 2; do
       local from
@@ -363,6 +377,37 @@ show_translation() {
     if [ "$before" = "$after_y" ]; then echo "  (the log can't show whether the boxes moved: see the screenshots)"; fi
   else
     echo "  (no translator answered on the virtual phone: the boxes could not be checked)"
+  fi
+  # Fix a word takes the shown translation away while it is open, and it comes back once Fix a word is closed.
+  if grep -q "show translation: on" "$OUT/showtr.txt"; then
+    local ons
+    ons=$(grep -c "show translation: on" "$OUT/showtr.txt")
+    if open_item fix; then
+      sleep 3
+      shot showtr-fixing
+      if adb shell dumpsys window | grep -m1 mCurrentFocus | grep -q FixActivity; then
+        if ! grep -q "show translation: paused while a word is fixed" "$OUT/showtr.txt"; then
+          echo "show translation: FAIL (it stayed on over Fix a word)"
+          ok=0
+        fi
+        adb shell input keyevent KEYCODE_BACK
+        for ((w = 0; w < 10; w++)); do
+          (( $(grep -c "show translation: on" "$OUT/showtr.txt") > ons )) && break
+          sleep 1
+        done
+        shot showtr-after-fix
+        if (( $(grep -c "show translation: on" "$OUT/showtr.txt") <= ons )); then
+          echo "show translation: FAIL (it did not come back after Fix a word)"
+          ok=0
+        else
+          echo "  Fix a word: the translation went away and came back"
+        fi
+      else
+        echo "  (Fix a word did not open here: nothing read yet on this page)"
+      fi
+    else
+      echo "  (no Fix a word in the menu)"
+    fi
   fi
   if ! open_showtr; then
     echo "show translation: FAIL (Hide translation never answered)"

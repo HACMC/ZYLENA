@@ -547,5 +547,7 @@ public class FixActivity extends Activity {
         // Reading goes on from the word just fixed, so the fix is heard right away and nothing before it is read again
         // (from the paragraph it stopped at when nothing was fixed).
         if (item == 0 && isFinishing() && Speaker.get(this).isPaused()) Speaker.get(this).resumeFrom(fixed);
+        ReaderService svc = ReaderService.instance;
+        if (item == 0 && svc != null) svc.fixClosed();
     }
 }
